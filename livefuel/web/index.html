@@ -4,7 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#113c32">
-  <title>LiveFuel · АИ-95 на М-4</title>
+  <link rel="manifest" href="/web/app.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/web/icon-180.png">
+  <link rel="icon" type="image/png" href="/web/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="LiveFuel">
+  <title>LiveFuel · АЗС на М-4</title>
   <link rel="stylesheet" href="/web/style.css">
   <script defer src="/web/stations.js"></script>
 </head>
@@ -27,6 +32,7 @@
     <p id="info" role="status">Загружаем отметки водителей…</p>
     <section id="stations" aria-label="Заправки на маршруте"></section>
     <footer>Тестовая версия · Отметки водителей за последний час. Цена за литр — медиана отметок с тем же статусом. Нет данных о цене или наличии — проверьте их перед заездом.
+      <p id="offline" role="status"></p>
       <p><a href="https://rosneft-azs.ru/stations">Каталог АЗС Роснефти ↗</a></p>
     </footer>
   </main>

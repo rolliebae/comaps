@@ -94,3 +94,20 @@ class LiveFuelTest(unittest.TestCase):
         self.assertEqual(self.send(observed_at=api.stamp(self.now + 31)).status_code, 422)
         self.assertEqual(self.send(fuels=[]).status_code, 422)
         self.assertEqual(self.send(data="a"*2100).status_code, 413)
+
+    def test_offline_route_excludes_reports(self):
+        before = self.client.get("/stops.json").json()
+        self.assertEqual(len(before), 3)
+        self.assertTrue(all("fuels" not in row for row in before))
+        self.assertEqual(self.send(64.90).status_code, 201)
+        self.assertEqual(self.client.get("/stops.json").json(), before)
+        self.assertEqual(self.client.get("/api/v1/stations").headers["Cache-Control"], "no-store")
+        worker = self.client.get("/sw.js")
+        self.assertEqual(worker.status_code, 200)
+        self.assertIn("javascript", worker.headers["content-type"])
+        self.assertNotIn("/api/", worker.text)
+        self.assertIn("/stops.json", worker.text)
+        manifest = self.client.get("/web/app.webmanifest").json()
+        self.assertEqual(manifest["display"], "standalone")
+        for path in ["/web/icon-180.png"] + [icon["src"] for icon in manifest["icons"]]:
+            self.assertEqual(self.client.get(path).headers["content-type"], "image/png")

@@ -5,29 +5,40 @@ const statuses = {available: 'Есть', unavailable: 'Нет топлива', l
 const formatter = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const keys = new Map();
 let stations = [], selected, selection, pending = false;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { $('#offline').textContent = 'Точки и GPX сохранены для поездки без сети. На iPhone в Safari выберите «Поделиться» → «На экран Домой».'; })
+    .catch(() => { $('#offline').textContent = 'Скачайте GPX заранее для поездки без сети.'; });
+}
 function age(timestamp) {
   const ms = Date.now() - Date.parse(timestamp);
   if (!Number.isFinite(ms) || ms < -30000 || ms >= 3600000) return null;
   return Math.max(0, Math.floor(ms / 60000));
 }
 function clientId(id) {
-  const name = 'livefuel-' + id + '-' + Math.floor(Date.now()/86400000);
-  if (!keys.has(name)) {
+  const name = 'livefuel-day-' + id;
+  const day = String(Math.floor(Date.now()/86400000));
+  if (!keys.has(name + day)) {
     let value = crypto.randomUUID();
     try {
-      value = localStorage.getItem(name) || value;
-      localStorage.setItem(name, value);
+      const previous = localStorage.getItem(name);
+      if (previous && previous.startsWith(day + '/')) value = previous.slice(day.length + 1);
+      localStorage.setItem(name, day + '/' + value);
     } catch { /* Session-only key if local storage is unavailable. */ }
-    keys.set(name, value);
+    keys.set(name + day, value);
   }
-  return keys.get(name);
+  return keys.get(name + day);
 }
 function draw() {
   const code = $('#fuel').value;
   const cards = stations.map(s => {
     const card = $('#station').content.firstElementChild.cloneNode(true);
     const get = selector => card.querySelector(selector);
-    const fuel = s.fuels.find(f => f.code === code);
+    const fuel = s.fuels?.find(f => f.code === code) || {status: 'unknown'};
+    get('.secondary').disabled = !s.fuels;
+    get('.secondary').hidden = !s.fuels;
+    get('.check').hidden = !s.fuels;
     const minutes = age(fuel.last_report_at);
     const status = minutes == null ? 'unknown' : fuel.status;
     const costAge = age(fuel.price_at);
@@ -63,18 +74,35 @@ async function load() {
   $('#refresh').disabled = true;
   $('#info').textContent = 'Обновляем отметки…';
   try {
+    if (!navigator.onLine) throw new Error();
     const response = await fetch('/api/v1/stations', {cache: 'no-store', signal: AbortSignal.timeout(85000)});
     if (!response.ok) throw new Error();
     stations = await response.json();
     draw();
     $('#info').textContent = 'Роснефть · 3 остановки · Отметки за последний час';
   } catch {
-    $('#info').textContent = 'Не удалось обновить отметки. Повторите запрос.';
+    stations = [];
+    try {
+      const fallback = await fetch('/stops.json', {signal: AbortSignal.timeout(6000)});
+      if (fallback.ok) stations = await fallback.json();
+    } catch { /* The offline page might not have finished installing. */ }
+    if (!Array.isArray(stations)) stations = [];
+    draw();
+    $('#info').textContent = stations.length ? 'Без связи · Доступны точки и GPX. Для цен и отметок нужна сеть.' :
+      'Не удалось обновить отметки. Повторите запрос.';
   } finally {
     pending = false;
     $('#refresh').disabled = false;
   }
 }
+window.addEventListener('offline', () => {
+  stations = stations.map(({fuels, ...place}) => place);
+  draw();
+  $('#info').textContent = 'Без связи · Для цен и отметок нужна сеть.';
+});
+window.addEventListener('online', () => {
+  if (!$('dialog').open) load();
+});
 $('#fuel').onchange = draw;
 $('#refresh').onclick = load;
 $('#cancel').onclick = () => $('dialog').close();
@@ -100,7 +128,7 @@ $('form').onsubmit = async event => {
     if (!response.ok) throw new Error();
     const result = await response.json();
     const target = stations.find(s => s.id === result.station.id);
-    target.fuels = result.station.fuels;
+    if (target && navigator.onLine) target.fuels = result.station.fuels;
     draw();
     $('dialog').close();
     $('#info').textContent = 'Отметка принята · ' + selected.name + ' · ' + selection.name;

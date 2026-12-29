@@ -89,10 +89,10 @@ jobs:
       matrix:
         include:
           - buildType: Debug
-            runner: macos-15
+            runner: macos-15-intel
             xcode: '26.3'
           - buildType: Release
-            runner: macos-latest
+            runner: macos-26-intel
             xcode: '26.6'
     # Cancels previous jobs if the same branch or PR was updated again.
     concurrency:
