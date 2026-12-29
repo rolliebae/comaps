@@ -91,15 +91,17 @@ jobs:
             runner: macos-26
             xcode: '26.6'
           - buildType: Release
-            runner: macos-26-intel
+            runner: macos-26
             xcode: '26.6'
-    # Cancels previous jobs if the same branch or PR was updated again.
+    # Keep a running simulator test on a PR. The group retains only the newest pending run.
+    # Superseded device packages can be cancelled immediately.
     concurrency:
       group: ${{ github.workflow }}-${{ matrix.buildType }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
+      cancel-in-progress: ${{ matrix.buildType == 'Release' || github.event_name != 'pull_request' }}
 
     steps:
       - name: Install dependencies
+        timeout-minutes: 15
         run: |
           xcodebuild -version
           brew install qt optipng ninja jq coreutils gnu-getopt
