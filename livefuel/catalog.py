@@ -26,6 +26,10 @@ def load():
 
 
 AS_OF, POINTS, CELLS = load()
+route = json.loads(FILE.with_name("route-osm.json").read_text(encoding="utf-8"))
+if route["as_of"] != AS_OF:
+    raise ValueError("Update both OSM files from the same snapshot")
+PUMPS = route["stops"]
 
 
 def candidates(lat, lon):

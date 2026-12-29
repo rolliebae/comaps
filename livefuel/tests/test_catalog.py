@@ -63,6 +63,27 @@ class DirectoryTest(unittest.TestCase):
             self.assertEqual(self.http.get("/api/v1/activity").json(), {})
             self.assertNotIn((sid, "ai92"), api.observations)
 
+    def test_directory_route_identity(self):
+        stops = self.http.get("/stops.json").json()
+        for stop in stops:
+            sid, code = stop["id"], stop["route_stop_id"]
+            self.assertEqual(api.STATIONS[sid]["route_stop_id"], code)
+            self.assertNotIn("fuels", stop)
+            pump = stop["pump"]
+            near = self.http.get("/api/v1/stations/nearby", params={
+                "lat": pump["lat"], "lon": pump["lon"], "radius_km": 0.001}).json()
+            self.assertEqual(near[0]["id"], sid)
+            body = dict(station_id=sid, route_stop_id=code, platform="web",
+                        observed_at=api.stamp(api.time.time()), general_status="available",
+                        fuels=[dict(type="ai95", availability="available", price=60 + sid)])
+            self.assertEqual(self.http.post("/api/v1/reports", headers={"X-Device-Id": str(uuid4())},
+                                            json=body).status_code, 201)
+        after = self.http.get("/api/v1/stations").json()
+        self.assertEqual([x["fuels"][0]["price_median"] for x in after], [61, 62, 63])
+        self.assertEqual(stops, self.http.get("/stops.json").json())
+        self.assertIn("ai95", stops[0]["grades"])
+        self.assertIn("diesel", stops[1]["grades"])
+
     def test_separate_pumps(self):
         for lat, lon, key in [(50.175651, 40.4045055, "rosneft-50"),
                               (52.3761057, 38.8942488, "rosneft-281"),

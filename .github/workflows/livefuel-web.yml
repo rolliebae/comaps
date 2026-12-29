@@ -2,7 +2,8 @@ name: LiveFuel browser checks
 on:
   workflow_dispatch:
   push:
-    branches: [livefuel/directory-ru]
+    branches: [main]
+    paths: ['livefuel/**', '!livefuel/**/*.md', '.github/workflows/livefuel-web.yml']
   pull_request:
     paths: ['livefuel/**', '.github/workflows/livefuel-web.yml']
 permissions:

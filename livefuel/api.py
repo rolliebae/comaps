@@ -25,6 +25,7 @@ PLAN = HERE.parent / "docs" / "routes" / "zernograd-moscow-rosneft-ai95"
 REGISTRY = json.loads(PLAN.with_suffix(".json").read_text(encoding="utf-8"))["fuel_stops"]
 STATIONS = {s["livefuel_id"]: s for s in REGISTRY}
 if (not REGISTRY or len(STATIONS) != len(REGISTRY) or
+        set(catalog.PUMPS) != {s["route_stop_id"] for s in REGISTRY} or
         len({s["route_stop_id"] for s in REGISTRY}) != len(REGISTRY) or
         any(a["m4_km"] <= b["m4_km"] for a, b in zip(REGISTRY, REGISTRY[1:]))):
     raise ValueError("M-4 stops require unique identifiers and descending northbound markers")
@@ -148,7 +149,10 @@ async def worker():
 
 
 def route_stop(s):
+    pump = catalog.PUMPS[s["route_stop_id"]]
     return dict(id=s["livefuel_id"], name=s["rosneft"]["station_id_label"],
+                route_stop_id=s["route_stop_id"], grades=pump["grades"],
+                pump={"lat": pump["lat"], "lon": pump["lon"], "osm": pump["osm"]},
                 lat=s["lat"], lon=s["lon"], km=s["m4_km"], verified=s["rosneft"]["official_identity_verified"],
                 address=s["rosneft"]["address"], check_url=s["gdebenz"]["primary_url"])
 
@@ -215,8 +219,9 @@ async def nearby(lat: Annotated[float, Query(ge=-90, le=90)],
     matches = []
     for sid, station in chain(STATIONS.items(), catalog.candidates(lat, lon)):
         distance = distance_km(lat, lon, station["lat"], station["lon"])
-        if sid == 1:
-            distance = min(distance, distance_km(lat, lon, 50.175651, 40.4045055))
+        if sid in STATIONS:
+            pump = catalog.PUMPS[station["route_stop_id"]]
+            distance = min(distance, distance_km(lat, lon, pump["lat"], pump["lon"]))
         if distance <= radius_km:
             matches.append(dict(id=sid, route_stop_id=station["route_stop_id"], distance_km=distance))
     return sorted(matches, key=lambda x: x["distance_km"])[:limit]

@@ -37,3 +37,16 @@ test('no invented availability, separate selection and live status, expiry', () 
   assert.equal(find({available:true,grade:'diesel'}, data).length, 0);
   assert.equal(directoryResults(items, data, {...options,available:true}, now+10000).length, 0);
 });
+test('a pump and its planned waypoint resolve to one report and one favourite', () => {
+  const pump = {lat:50.175651,lon:40.4045055,osm:'n392895296'};
+  const stop = {id:1, name:'АЗС №50', lat:50.174728, lon:40.407089,
+    grades:['ai95'], pump, route_stop_id:'rosneft-50'};
+  for (const point of [pump, stop]) {
+    const index = indexCatalog([], [stop], point);
+    const hits = directoryResults(index, {}, {...options, point, listed:true, saved:true,
+      favorites:new Set([1]), query:'n392895296'});
+    const card = pageRows(hits,0,12,{})[0];
+    assert.equal(card.distance, 0);
+    assert.equal(card.stop.route_stop_id,'rosneft-50');
+  }
+});

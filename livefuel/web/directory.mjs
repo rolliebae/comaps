@@ -20,8 +20,8 @@ export function indexCatalog(rows, route, point) {
   return [...route, ...rows].map(stop => {
     const title = stop.osm ? stop.name : 'Роснефть ' + stop.name;
     return {
-      stop, distance: point ? km(point, stop) : null,
-      terms: normalize([title, stop.town, stop.address, stop.km, stop.osm].join(' '))
+      stop, distance: point ? Math.min(km(point, stop), stop.pump ? km(point, stop.pump) : Infinity) : null,
+      terms: normalize([title, stop.town, stop.address, stop.km, stop.osm || stop.pump?.osm].join(' '))
     };
   });
 }
