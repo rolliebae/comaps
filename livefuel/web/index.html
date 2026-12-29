@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#113c32">
+  <link rel="manifest" href="/web/app.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/web/icon-180.png">
+  <link rel="icon" type="image/png" href="/web/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="LiveFuel">
+  <title>LiveFuel · АЗС на М-4</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <script type="module" src="/web/stations.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="row">
+        <strong class="logo"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M5 4h7L8 28H0zm15 0h7l5 24H24zM15 4h2v7h-2zm-1 13h4v11h-4z"/></svg>LiveFuel</strong>
+        <a class="download" href="/route.gpx" download><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Скачать GPX</a>
+      </div>
+      <div class="kicker"><b>М-4</b> Дон · На север</div>
+      <h1>Зерноград <span>→</span> Москва</h1>
+      <nav id="route" aria-label="Перейти к остановке"></nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="row toolbar">
+      <div id="grades" role="group" aria-label="Топливо">
+        <button data-code="ai95" aria-pressed="true">АИ-95</button>
+        <button data-code="ai92" aria-pressed="false">АИ-92</button>
+        <button data-code="diesel" aria-pressed="false">ДТ</button>
+      </div>
+      <button id="refresh" class="link"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4 9a8.5 8.5 0 0 1 16 1m0 5a8.5 8.5 0 0 1-16-1"/></svg>Обновить</button>
+    </div>
+    <section class="filters" aria-label="Поиск на маршруте">
+      <label class="search">Поиск АЗС<input id="query" type="search" placeholder="Номер, город или адрес" maxlength="80"></label>
+      <label>Я на М-4, км<input id="marker" type="text" inputmode="numeric" placeholder="Напр. 600" maxlength="4" aria-describedby="hint"></label>
+      <label>Порядок<select id="order"><option value="route">По пути</option><option value="price">Сначала дешевле</option></select></label>
+      <label class="toggle"><input id="available" type="checkbox">Только «Есть»</label>
+    </section>
+    <p id="hint" hidden></p>
+    <div class="row summary"><p id="result" aria-live="polite"></p><button id="reset" class="link" hidden>Сбросить</button></div>
+    <p id="info" role="status">Загружаем отметки водителей…</p>
+    <section id="stations" aria-label="Заправки на маршруте"></section>
+    <div id="empty" hidden><h2>Подходящих остановок нет</h2><p></p><button class="secondary">Показать все АЗС</button></div>
+    <footer>
+      <p>Показаны три запланированные АЗС Роснефти. Проверяйте сторону трассы и подъезд по карте. Для поиска других заправок в CoMaps заранее загрузите карты регионов.</p>
+      <details><summary>Как считаются цены и наличие</summary>
+        <p>Здесь собраны добровольные отметки водителей за последний час. Каждая марка топлива учитывается отдельно. Статус показываем, если за него больше половины отметок. Если мнения разделились поровну или большинства нет, цену скрываем.</p>
+        <p>Цена за литр — медиана цен при совпадающем статусе. Время цены указано отдельно. Перед заездом проверьте наличие. На тестовом сервере отметки могут исчезнуть при перезапуске.</p>
+      </details>
+      <p id="offline" role="status">Сохраните GPX перед поездкой. В нём пять точек, путь между ними рассчитает навигатор.</p>
+      <p><a href="https://rosneft-azs.ru/stations">Каталог АЗС Роснефти<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a></p>
+    </footer>
+  </main>
+  <template id="station">
+    <article tabindex="-1">
+      <div class="row"><span class="km"></span><span class="tag"></span></div>
+      <h2></h2>
+      <p class="distance" hidden></p>
+      <p class="address"></p>
+      <div class="reading">
+        <p class="price"></p>
+        <p class="updated"></p>
+        <p class="evidence"></p>
+      </div>
+      <div class="actions"><a class="primary">В CoMaps<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a><button class="secondary">Отметить</button></div>
+      <details><summary>Другие АЗС и проверка</summary>
+        <a class="near">Искать АЗС рядом в CoMaps<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+        <a class="check">Сверить на ГдеБЕНЗ<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+        <span class="coordinates"></span>
+      </details>
+    </article>
+  </template>
+  <dialog aria-labelledby="caption">
+    <form>
+      <h2 id="caption"></h2>
+      <p id="place"></p>
+      <label>Что сейчас на АЗС?<select id="status" required><option value="">Выберите статус</option>
+      <option value="available">Есть</option><option value="queue">Очередь</option>
+      <option value="low">Осталось мало</option><option value="limited">Лимит</option>
+      <option value="unavailable">Нет топлива</option></select></label>
+      <label id="price-field">Цена, ₽/л · необязательно<input id="amount" inputmode="decimal" maxlength="6" placeholder="Например, 64,50"></label>
+      <p>Статус и цена будут общедоступны до часа. Отправим номер точки, топливо, время, тип приложения и случайный код на день для учёта повторов. GPS не запрашиваем.</p>
+      <p id="error" role="alert"></p>
+      <div class="actions"><button type="button" class="secondary" id="cancel">Отмена</button><button type="submit" class="primary" id="submit">Отправить</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

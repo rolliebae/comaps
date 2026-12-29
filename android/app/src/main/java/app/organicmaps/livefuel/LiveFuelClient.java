@@ -1,225 +1,147 @@
 package app.organicmaps.livefuel;
 
-import android.content.Context;
-import android.location.Location;
-import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import app.organicmaps.R;
 import app.organicmaps.sdk.downloader.Android7RootCertificateWorkaround;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-public final class LiveFuelClient
+final class LiveFuelClient
 {
-  private static final int TIMEOUT_MS = 8000;
+  static final String BASE = "https://comaps-livefuel-m4.onrender.com";
   private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2);
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
   private LiveFuelClient() {}
 
-  public interface Callback<T>
+  interface Callback
   {
-    void onSuccess(@NonNull T value);
-    void onError(@NonNull Exception error);
+    void onResult(@Nullable LiveFuelState state, boolean rateLimited);
   }
 
-  public static void loadNearestStation(@NonNull Context context, double lat, double lon,
-                                        @NonNull Callback<LiveFuelState> callback)
+  static Future<?> load(FuelStationSourceBinding.Binding stop, Callback callback)
   {
-    final String baseUrl = baseUrl(context);
-    EXECUTOR.execute(() -> {
-      try
-      {
-        Uri uri = Uri.parse(baseUrl + "/api/v1/stations/nearby").buildUpon()
-            .appendQueryParameter("lat", Double.toString(lat))
-            .appendQueryParameter("lon", Double.toString(lon))
-            .appendQueryParameter("radius_km", "0.5")
-            .appendQueryParameter("limit", "1")
-            .build();
-
-        JSONArray nearby = new JSONArray(get(uri.toString()));
-        if (nearby.length() == 0)
-          throw new IOException("No LiveFuel station found near selected POI");
-
-        JSONObject nearest = nearby.getJSONObject(0);
-        double distanceKm = nearest.optDouble("distance_km", 999.0);
-        if (distanceKm > 0.35)
-          throw new IOException("Nearest LiveFuel station is more than 350 m away");
-
-        long stationId = nearest.getLong("id");
-        JSONObject detail = new JSONObject(get(baseUrl + "/api/v1/stations/" + stationId));
-        String stationName = detail.optString("name", "");
-        JSONArray fuelArray = detail.optJSONArray("fuels");
-        List<LiveFuelState.FuelState> fuels = new ArrayList<>();
-
-        if (fuelArray != null)
-        {
-          for (int i = 0; i < fuelArray.length(); i++)
-          {
-            JSONObject fuel = fuelArray.getJSONObject(i);
-            String code = fuel.optString("code", "");
-            String name = fuel.optString("name", code);
-            String status = fuel.isNull("status") ? "unknown" : fuel.optString("status", "unknown");
-            double confidence = fuel.isNull("confidence") ? 0.0 : fuel.optDouble("confidence", 0.0);
-            Double price = fuel.isNull("price_median") ? null : fuel.optDouble("price_median");
-            String lastReportAt = fuel.isNull("last_report_at") ? null : fuel.optString("last_report_at", null);
-            fuels.add(new LiveFuelState.FuelState(code, name, status, confidence, price, lastReportAt));
-          }
-        }
-
-        LiveFuelState state = new LiveFuelState(stationId, distanceKm, stationName, fuels);
-        MAIN.post(() -> callback.onSuccess(state));
-      }
-      catch (Exception e)
-      {
-        MAIN.post(() -> callback.onError(e));
-      }
-    });
+    return request(stop, null, null, callback);
   }
 
-  public static void submitReport(@NonNull Context context, long stationId, @NonNull String deviceId,
-                                  @NonNull String generalStatus,
-                                  @NonNull List<LiveFuelState.FuelState> fuels,
-                                  @Nullable Location location, @NonNull Callback<Long> callback)
-  {
-    final String baseUrl = baseUrl(context);
-    EXECUTOR.execute(() -> {
-      try
-      {
-        JSONObject body = new JSONObject();
-        body.put("station_id", stationId);
-        body.put("observed_at", Instant.now().toString());
-        body.put("general_status", generalStatus);
-        body.put("platform", "android");
-
-        JSONArray fuelArray = new JSONArray();
-        for (LiveFuelState.FuelState fuel : fuels)
-        {
-          if ("unknown".equals(fuel.status))
-            continue;
-
-          JSONObject item = new JSONObject();
-          item.put("type", fuel.code);
-          item.put("availability", fuel.status);
-          if (fuel.price != null)
-            item.put("price", fuel.price);
-          fuelArray.put(item);
-        }
-        body.put("fuels", fuelArray);
-
-        if (location != null)
-        {
-          JSONObject proof = new JSONObject();
-          proof.put("lat", location.getLatitude());
-          proof.put("lon", location.getLongitude());
-          if (location.hasAccuracy())
-            proof.put("accuracy", location.getAccuracy());
-          body.put("location_proof", proof);
-        }
-
-        JSONObject response = new JSONObject(post(baseUrl + "/api/v1/reports", body.toString(), deviceId));
-        long reportId = response.getLong("id");
-        MAIN.post(() -> callback.onSuccess(reportId));
-      }
-      catch (Exception e)
-      {
-        MAIN.post(() -> callback.onError(e));
-      }
-    });
-  }
-
-  @NonNull
-  private static String baseUrl(@NonNull Context context)
-  {
-    String value = context.getString(R.string.livefuel_api_base_url).trim();
-    while (value.endsWith("/"))
-      value = value.substring(0, value.length() - 1);
-    return value;
-  }
-
-  @NonNull
-  private static String get(@NonNull String url) throws IOException
-  {
-    HttpURLConnection connection = open(url);
-    connection.setRequestMethod("GET");
-    return execute(connection, null);
-  }
-
-  @NonNull
-  private static String post(@NonNull String url, @NonNull String body, @NonNull String deviceId) throws IOException
-  {
-    HttpURLConnection connection = open(url);
-    connection.setRequestMethod("POST");
-    connection.setRequestProperty("Content-Type", "application/json");
-    connection.setRequestProperty("X-Device-Id", deviceId);
-    connection.setDoOutput(true);
-    byte[] data = body.getBytes(StandardCharsets.UTF_8);
-    connection.setFixedLengthStreamingMode(data.length);
-    return execute(connection, data);
-  }
-
-  private static HttpURLConnection open(@NonNull String url) throws IOException
-  {
-    HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-    Android7RootCertificateWorkaround.applyFixIfNeeded(connection);
-    connection.setConnectTimeout(TIMEOUT_MS);
-    connection.setReadTimeout(TIMEOUT_MS);
-    connection.setUseCaches(false);
-    return connection;
-  }
-
-  @NonNull
-  private static String execute(@NonNull HttpURLConnection connection, @Nullable byte[] requestBody)
-      throws IOException
+  static Future<?> submit(FuelStationSourceBinding.Binding stop, String key, String code,
+                          String status, @Nullable Double price, Callback callback)
   {
     try
     {
-      if (requestBody != null)
-      {
-        try (OutputStream output = connection.getOutputStream())
-        {
-          output.write(requestBody);
-        }
-      }
-
-      int code = connection.getResponseCode();
-      InputStream input = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
-      String response = input == null ? "" : readAll(input);
-      if (code < 200 || code >= 300)
-        throw new IOException("LiveFuel HTTP " + code + ": " + response);
-      return response;
+      JSONObject fuel = new JSONObject().put("type", code).put("availability", status).put("price", price);
+      JSONObject body = new JSONObject().put("station_id", stop.id).put("route_stop_id", stop.routeId)
+          .put("observed_at", Instant.now().toString()).put("platform", "android").put("general_status", status)
+          .put("fuels", new JSONArray().put(fuel));
+      return request(stop, key, body.toString(), callback);
     }
-    finally
+    catch (JSONException e)
     {
-      connection.disconnect();
+      throw new IllegalArgumentException(e);
     }
   }
 
-  @NonNull
-  private static String readAll(@NonNull InputStream input) throws IOException
+  private static Future<?> request(FuelStationSourceBinding.Binding stop, @Nullable String key,
+                                   @Nullable String body, Callback callback)
   {
-    try (InputStream in = input; ByteArrayOutputStream out = new ByteArrayOutputStream())
+    return EXECUTOR.submit(() -> {
+      HttpURLConnection connection = null;
+      try
+      {
+        String path = body == null ? "/stations/" + stop.id : "/reports";
+        connection = (HttpURLConnection) new URL(BASE + "/api/v1" + path).openConnection();
+        Android7RootCertificateWorkaround.applyFixIfNeeded(connection);
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(12000);
+        connection.setReadTimeout(85000); // The pilot may cold-start after an idle period.
+        connection.setUseCaches(false);
+        connection.setRequestProperty("Accept", "application/json");
+        if (body != null)
+        {
+          connection.setRequestMethod("POST");
+          connection.setRequestProperty("Content-Type", "application/json");
+          connection.setRequestProperty("X-Device-Id", key);
+          connection.setDoOutput(true);
+          byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+          connection.setFixedLengthStreamingMode(bytes.length);
+          try (var out = connection.getOutputStream())
+          {
+            out.write(bytes);
+          }
+        }
+        int status = connection.getResponseCode();
+        if (status != (body == null ? 200 : 201))
+        {
+          MAIN.post(() -> callback.onResult(null, status == 429));
+          return;
+        }
+        try (var in = connection.getInputStream(); var out = new ByteArrayOutputStream())
+        {
+          byte[] bytes = new byte[4096];
+          int n;
+          while ((n = in.read(bytes)) != -1)
+          {
+            if (out.size() + n > 32768 || Thread.currentThread().isInterrupted())
+              throw new IOException("Invalid response size or request cancelled");
+            out.write(bytes, 0, n);
+          }
+          JSONObject response = new JSONObject(out.toString("UTF-8"));
+          LiveFuelState value = parse(stop, body == null ? response : response.getJSONObject("station"));
+          MAIN.post(() -> callback.onResult(value, false));
+        }
+      }
+      catch (IOException | JSONException | RuntimeException e)
+      {
+        MAIN.post(() -> callback.onResult(null, false));
+      }
+      finally
+      {
+        if (connection != null)
+          connection.disconnect();
+      }
+    });
+  }
+
+  private static LiveFuelState parse(FuelStationSourceBinding.Binding stop, JSONObject station) throws JSONException
+  {
+    if (station.getInt("id") != stop.id || !stop.routeId.equals(station.getString("route_stop_id"))
+        || !"RUB".equals(station.getString("currency")) || !"community".equals(station.getString("source")))
+      throw new JSONException("Unexpected station or unit");
+    JSONArray rows = station.getJSONArray("fuels");
+    var fuels = new ArrayList<LiveFuelState.FuelState>();
+    for (int i = 0; i < rows.length(); ++i)
     {
-      byte[] buffer = new byte[8192];
-      int read;
-      while ((read = in.read(buffer)) != -1)
-        out.write(buffer, 0, read);
-      return new String(out.toByteArray(), StandardCharsets.UTF_8);
+      JSONObject row = rows.getJSONObject(i);
+      String code = row.getString("code");
+      if (!"ai95".equals(code) && !"ai92".equals(code) && !"diesel".equals(code))
+        continue;
+      int count = row.getInt("reports");
+      int supporting = row.optInt("supporting_reports", count);
+      if (count < 0 || supporting < 0 || supporting > count)
+        throw new JSONException("Invalid vote counts");
+      for (var existing : fuels)
+        if (existing.code.equals(code))
+          throw new JSONException("Duplicate grade");
+      Double price = FuelPolicy.price(row.optString("price_median", ""));
+      fuels.add(new LiveFuelState.FuelState(code, row.getString("status"), count,
+                                            price, row.optString("last_report_at", null),
+                                            row.optString("price_at", null), supporting,
+                                            row.optString("valid_until", null)));
     }
+    if (fuels.size() != 3)
+      throw new JSONException("Missing grade");
+    return new LiveFuelState(fuels);
   }
 }

@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths-ignore:
+      - 'iphone/**'
+      - '.github/workflows/ios-check.yaml'
+      - 'docs/**/*.md'
 
 permissions:
   contents: read
@@ -23,6 +27,13 @@ jobs:
         with:
           submodules: false
           fetch-depth: 1
+
+      - name: Check route filters and report aggregation
+        run: |
+          node --test livefuel/tests/route.test.mjs
+          python3 -m venv "$RUNNER_TEMP/livefuel"
+          "$RUNNER_TEMP/livefuel/bin/pip" install -q -r livefuel/requirements.txt
+          "$RUNNER_TEMP/livefuel/bin/python" -m unittest discover -s livefuel/tests -v
 
       - name: Update submodules shallow and in parallel
         timeout-minutes: 20
@@ -83,7 +94,15 @@ jobs:
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
-        run: ./gradlew -Parm64 assembleFdroidDebug --stacktrace
+        run: |
+          ./gradlew -Parm64 :app:testFdroidDebugUnitTest --tests 'app.organicmaps.livefuel.*' --stacktrace
+          ./gradlew -Parm64 assembleFdroidDebug --stacktrace
+          shopt -s globstar
+          for apk in app/build/outputs/apk/**/*.apk; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+            unzip -tq "$apk"
+            sha256sum "$apk"
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

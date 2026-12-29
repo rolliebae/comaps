@@ -3,6 +3,7 @@ package app.organicmaps.livefuel;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
+import app.organicmaps.sdk.bookmarks.data.Metadata;
 
 /**
  * Static source binding for the three planned Rosneft AI-95 stops.
@@ -23,11 +24,9 @@ public final class FuelStationSourceBinding
   public static final String OSM_AI95_TAG = "fuel:octane_95";
   public static final String OSM_AI95_VALUE = "yes";
 
-  private static final double MATCH_RADIUS_KM = 0.75;
-
   private static final Binding[] ROUTE_STATIONS = {
       new Binding(
-          "rosneft-50",
+          1, 711, "rosneft-50",
           "АЗС №50",
           50.174728,
           40.407089,
@@ -36,7 +35,7 @@ public final class FuelStationSourceBinding
           "https://lk.ariscard.com/download/rus_2.pdf",
           "https://gdebenz.ru/trassa/m4-don"),
       new Binding(
-          "rosneft-281",
+          2, 424, "rosneft-281",
           "АЗК №281",
           52.376106,
           38.894249,
@@ -45,7 +44,7 @@ public final class FuelStationSourceBinding
           "https://rosneft-azs.ru/upload/site1/document_news/2025/Spisok_obnovlennykh_AZK2.pdf",
           "https://gdebenz.ru/trassa/m4-don"),
       new Binding(
-          "rosneft-mj247",
+          3, 108, "rosneft-mj247",
           "MJ247",
           54.850270,
           38.039720,
@@ -57,26 +56,28 @@ public final class FuelStationSourceBinding
 
   private FuelStationSourceBinding() {}
 
+  static Binding[] stops()
+  {
+    return ROUTE_STATIONS.clone();
+  }
+
   @Nullable
   static Binding find(@NonNull MapObject mapObject)
   {
-    return find(mapObject.getLat(), mapObject.getLon());
-  }
-
-  @Nullable
-  static Binding find(double lat, double lon)
-  {
+    if (mapObject.isMyPosition() || mapObject.isTrack())
+      return null;
+    String brand = mapObject.getMetadata(Metadata.MetadataType.FMD_BRAND);
+    if (!brand.isEmpty() && !FuelPolicy.rosneft(brand))
+      return null;
     for (Binding binding : ROUTE_STATIONS)
     {
-      if (distanceKm(lat, lon, binding.lat, binding.lon) <= MATCH_RADIUS_KM)
+      double meters = distanceKm(mapObject.getLat(), mapObject.getLon(), binding.lat, binding.lon) * 1000;
+      if (FuelPolicy.matches(meters, mapObject.isFuelStation(), mapObject.isBookmark(),
+                             mapObject.getTitle(), brand + " " + mapObject.getSecondaryTitle(),
+                             binding.rosneftStationId))
         return binding;
     }
     return null;
-  }
-
-  static boolean isKnownRouteStation(@NonNull MapObject mapObject)
-  {
-    return find(mapObject) != null;
   }
 
   private static double distanceKm(double lat1, double lon1, double lat2, double lon2)
@@ -91,6 +92,8 @@ public final class FuelStationSourceBinding
 
   static final class Binding
   {
+    final int id;
+    final int kilometer;
     @NonNull final String routeId;
     @NonNull final String rosneftStationId;
     final double lat;
@@ -100,7 +103,7 @@ public final class FuelStationSourceBinding
     @NonNull final String identitySourceUrl;
     @NonNull final String gdeBenzPrimaryUrl;
 
-    Binding(@NonNull String routeId,
+    Binding(int id, int kilometer, @NonNull String routeId,
             @NonNull String rosneftStationId,
             double lat,
             double lon,
@@ -109,6 +112,8 @@ public final class FuelStationSourceBinding
             @NonNull String identitySourceUrl,
             @NonNull String gdeBenzPrimaryUrl)
     {
+      this.id = id;
+      this.kilometer = kilometer;
       this.routeId = routeId;
       this.rosneftStationId = rosneftStationId;
       this.lat = lat;

@@ -1,78 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
-<merge xmlns:android="http://schemas.android.com/apk/res/android">
-
-  <LinearLayout
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+  <com.google.android.material.card.MaterialCardView
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="@dimen/margin_base"
-    android:paddingVertical="@dimen/margin_half">
-
+    android:layout_margin="@dimen/margin_base"
+    app:cardBackgroundColor="?colorSurface"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="0dp"
+    app:strokeColor="?dividerHorizontal"
+    app:strokeWidth="1dp">
     <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:gravity="center_vertical"
-      android:orientation="horizontal">
-
+      android:padding="@dimen/margin_base"
+      android:orientation="vertical">
+      <LinearLayout android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <com.google.android.material.textview.MaterialTextView
+          android:id="@+id/livefuel_title"
+          style="@style/MwmTextAppearance.Body3.Primary"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:textStyle="bold"/>
+        <com.google.android.material.button.MaterialButton
+          android:id="@+id/livefuel_grade"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:minHeight="48dp"/>
+      </LinearLayout>
       <com.google.android.material.textview.MaterialTextView
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:text="@string/livefuel_title"
-        android:textStyle="bold" />
-
-      <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:id="@+id/livefuel_location"
+        style="@style/MwmTextAppearance.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+      <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/livefuel_progress"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:indeterminate="true" />
-    </LinearLayout>
-
-    <com.google.android.material.textview.MaterialTextView
-      android:id="@+id/livefuel_status"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      android:text="@string/livefuel_loading" />
-
-    <com.google.android.material.textview.MaterialTextView
-      android:id="@+id/livefuel_meta"
-      style="@style/MwmTextAppearance.Caption"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_quarter" />
-
-    <LinearLayout
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      android:orientation="horizontal">
-
-      <com.google.android.material.button.MaterialButton
-        android:id="@+id/livefuel_confirm"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:text="@string/livefuel_confirm" />
-
-      <Space
-        android:layout_width="@dimen/margin_half"
-        android:layout_height="1dp" />
-
+        android:layout_marginTop="8dp"
+        android:indeterminate="true"
+        android:visibility="gone"/>
+      <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/livefuel_status"
+        style="@style/MwmTextAppearance.Title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:accessibilityLiveRegion="polite"
+        android:textStyle="bold"/>
+      <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/livefuel_meta"
+        style="@style/MwmTextAppearance.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="10dp"/>
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/livefuel_refresh"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/livefuel_refresh"/>
       <com.google.android.material.button.MaterialButton
         android:id="@+id/livefuel_report"
-        android:layout_width="0dp"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:text="@string/livefuel_report" />
+        android:minHeight="48dp"/>
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/livefuel_add"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/livefuel_add"/>
+      <com.google.android.material.button.MaterialButton
+        android:id="@+id/livefuel_sources"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/livefuel_sources"/>
     </LinearLayout>
-
-    <com.google.android.material.button.MaterialButton
-      android:id="@+id/livefuel_gdebenz"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      android:text="@string/livefuel_gdebenz_check"
-      android:visibility="gone" />
-  </LinearLayout>
+  </com.google.android.material.card.MaterialCardView>
 </merge>
