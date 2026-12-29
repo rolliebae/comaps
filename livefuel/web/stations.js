@@ -218,7 +218,7 @@ function reset() {
     point = null;
     if (bundle) index = indexCatalog(bundle.directory.rows, bundle.route, null);
     history.replaceState(null, '', '#view=ru&fuel=' + grade);
-    $('#order option').textContent = 'С отметками';
+    $('#order option').textContent = 'По свежести';
   }
   $('#listed').checked = false;
   $('#saved').setAttribute('aria-pressed', 'false');
@@ -274,7 +274,7 @@ async function load() {
         bundle = {directory, route};
       }
       index = indexCatalog(bundle.directory.rows, bundle.route, point);
-      $('#edition').textContent = count(index.length) + ' АЗС · Карта от ' +
+      $('#edition').textContent = count(index.length) + ' АЗС · ' +
         new Date(bundle.directory.as_of).toLocaleDateString('ru-RU');
       if (!activity) replaceStops(bundle.route);
       const data = await reports;
@@ -425,10 +425,10 @@ function openView() {
   $('#explore').hidden = $('#extras').hidden = $('#area-note').hidden = $('#attribution').hidden = !country;
   $('#itinerary').hidden = $('#marker-field').hidden = $('.download').hidden = $('#trip-note').hidden = country;
   $('#pages').hidden = true;
-  $('#query').placeholder = country ? 'Город, адрес, сеть или номер АЗС' : 'Номер, город или адрес';
+  $('#query').placeholder = country ? 'Город, сеть, адрес или номер' : 'Номер, город или адрес';
   reset();
   point = country ? anchor(params.get('near')) : null;
-  $('#order option').textContent = country ? (point ? 'По расстоянию' : 'С отметками') : 'По пути';
+  $('#order option').textContent = country ? (point ? 'По расстоянию' : 'По свежести') : 'По пути';
   setGrade(params.get('fuel'));
   load();
 }

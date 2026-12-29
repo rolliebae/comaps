@@ -47,9 +47,8 @@ export function directoryResults(index, activity, options, now = Date.now()) {
       if (byPrice) return byPrice;
     }
     if (point) return a.item.distance - b.item.distance;
-    const byStatus = Number(!!b.state?.minutes || b.state?.minutes === 0) -
-                     Number(!!a.state?.minutes || a.state?.minutes === 0);
-    return byStatus || a.item.stop.id - b.item.stop.id;
+    const age = (a.state?.minutes ?? Infinity) - (b.state?.minutes ?? Infinity);
+    return age || a.item.stop.id - b.item.stop.id;
   });
   return hits;
 }

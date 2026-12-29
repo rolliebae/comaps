@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Test directory, reports and routing
@@ -28,7 +28,7 @@ jobs:
         run: .venv/bin/python -m livefuel.tests.browser_smoke
       - name: Check directory, filters and offline favourites on mobile and desktop
         run: .venv/bin/python -m livefuel.tests.directory_browser
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: LiveFuel-layout

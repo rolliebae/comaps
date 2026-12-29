@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Fetch one bounded public export and review station identities
@@ -26,7 +26,7 @@ jobs:
           .venv/bin/python -m pip install -q -r livefuel/requirements.txt
           .venv/bin/python -m unittest discover -s livefuel/tests
           node --test livefuel/tests/*.test.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: livefuel-ru-for-review
           path: livefuel/data/

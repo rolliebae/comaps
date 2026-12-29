@@ -48,19 +48,19 @@
       <button id="refresh" class="link"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4 9a8.5 8.5 0 0 1 16 1m0 5a8.5 8.5 0 0 1-16-1"/></svg>Обновить</button>
     </div>
     <section class="filters" aria-label="Поиск и фильтры">
-      <label class="search">Поиск АЗС<input id="query" type="search" placeholder="Номер, город или адрес" maxlength="80"></label>
+      <label class="search"><span>Поиск АЗС</span><input id="query" type="search" placeholder="Номер, город или адрес" maxlength="80"></label>
       <label id="marker-field">Я на М-4, км<input id="marker" type="text" inputmode="numeric" placeholder="Напр. 600" maxlength="4" aria-describedby="hint"></label>
       <label>Порядок<select id="order"><option value="route">По пути</option><option value="price">Сначала дешевле</option></select></label>
       <label class="toggle"><input id="available" type="checkbox">Только «Есть»</label>
     </section>
     <div id="extras" hidden>
-      <label class="toggle"><input id="listed" type="checkbox">Марка указана в OSM</label>
+      <label class="toggle"><input id="listed" type="checkbox">По ассортименту OSM</label>
       <button id="saved" class="link" aria-pressed="false">☆ Избранное</button>
     </div>
     <p id="hint" hidden></p>
     <div class="row summary"><p id="result" aria-live="polite"></p><button id="reset" class="link" hidden>Сбросить</button></div>
     <p id="info" role="status">Загружаем отметки водителей…</p>
-    <p id="attribution" hidden>Точки и ассортимент по данным <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="/ru.json" download="livefuel-ru.json">ODbL 1.0, данные</a>. Наличие и цены сообщают водители.</p>
+    <p id="attribution" hidden><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="/ru.json" download="livefuel-ru.json">ODbL 1.0</a></p>
     <section id="stations" aria-label="Заправки" tabindex="-1"></section>
     <div id="pages" hidden>
       <button id="back" class="secondary">← Назад</button>
@@ -69,7 +69,7 @@
     </div>
     <div id="empty" hidden><h2>Подходящих остановок нет</h2><p></p><button class="secondary">Показать все АЗС</button></div>
     <footer>
-      <p id="area-note" hidden>Ориентир указывает ближайший город или посёлок из выгрузки. Уточните адрес, сторону дороги и подъезд в CoMaps. Часть АЗС может отсутствовать или быть отмечена дважды.</p>
+      <p id="area-note" hidden>Точки и обычный ассортимент взяты из OpenStreetMap. Наличие и цены сообщают водители. Ориентир указывает ближайший город или посёлок из выгрузки. Уточните адрес, сторону дороги и подъезд в CoMaps. Часть АЗС может отсутствовать или быть отмечена дважды.</p>
       <p id="trip-note">Показаны три запланированные АЗС Роснефти. Проверяйте сторону трассы и подъезд по карте. Для поиска других заправок в CoMaps заранее загрузите карты регионов.</p>
       <details><summary>Как считаются цены и наличие</summary>
         <p>Здесь собраны добровольные отметки водителей за последний час. Каждая марка топлива учитывается отдельно. Статус показываем, если за него больше половины отметок. Если мнения разделились поровну или большинства нет, цену скрываем.</p>
