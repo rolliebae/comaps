@@ -56,6 +56,11 @@ public final class FuelStationSourceBinding
 
   private FuelStationSourceBinding() {}
 
+  static Binding[] stops()
+  {
+    return ROUTE_STATIONS.clone();
+  }
+
   @Nullable
   static Binding find(@NonNull MapObject mapObject)
   {

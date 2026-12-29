@@ -24,7 +24,7 @@
   <string name="livefuel_invalid_price">Enter 0.01–999.99 or leave blank.</string>
   <string name="livefuel_price">%1$.2f ₽/L</string>
   <string name="livefuel_no_price">Price unknown</string>
-  <string name="livefuel_community">Driver reports · %1$d min ago</string>
+  <string name="livefuel_community">Matching reports %1$d of %2$d · %3$d min ago</string>
   <string name="livefuel_my_note">Only on this device · %1$d min ago</string>
   <string name="livefuel_price_age">\u0020· Price %1$d min ago</string>
   <string name="livefuel_consent">Share this observation for up to one hour? LiveFuel receives the station, fuel, price if entered, time, platform and a random daily code. No GPS.</string>

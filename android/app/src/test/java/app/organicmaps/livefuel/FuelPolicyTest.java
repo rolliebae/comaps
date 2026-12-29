@@ -24,6 +24,10 @@ public class FuelPolicyTest
   public void expiration()
   {
     Instant now = Instant.parse("2026-01-10T10:00:00Z");
+    assertTrue(FuelPolicy.expired(now.toString(), now));
+    assertTrue(FuelPolicy.expired("malformed", now));
+    assertFalse(FuelPolicy.expired(now.plusSeconds(1).toString(), now));
+    assertFalse(FuelPolicy.expired(null, now));
     assertEquals(59, FuelPolicy.ageMinutes(now.minusSeconds(3599).toString(), now));
     assertEquals(-1, FuelPolicy.ageMinutes(now.minusSeconds(3600).toString(), now));
     assertEquals(-1, FuelPolicy.ageMinutes(now.plusSeconds(31).toString(), now));
@@ -43,6 +47,9 @@ public class FuelPolicyTest
     assertFalse(FuelPolicy.matches(1, false, true, "Дом", null, label));
     assertFalse(FuelPolicy.matches(1, true, false, "Лукойл", null, label));
     assertFalse(FuelPolicy.matches(10, true, false, "Роснефть АЗС №501", null, label));
+    assertFalse(FuelPolicy.matches(1, true, false, "NotRosneft", null, label));
+    assertFalse(FuelPolicy.matches(1, true, false, "Роснефть 280", null, "АЗК №281"));
+    assertFalse(FuelPolicy.matches(1, false, true, "Роснефть АЗС №50А", null, label));
     assertFalse(FuelPolicy.matches(80, true, false, "Роснефть", null, label));
     assertFalse(FuelPolicy.matches(25, false, true, "Роснефть АЗС №50", null, label));
     assertFalse(FuelPolicy.matches(Double.NaN, true, false, "Роснефть", null, label));

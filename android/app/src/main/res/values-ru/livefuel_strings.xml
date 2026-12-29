@@ -24,7 +24,7 @@
   <string name="livefuel_invalid_price">Введите от 0,01 до 999,99 или оставьте поле пустым.</string>
   <string name="livefuel_price">%1$.2f ₽/л</string>
   <string name="livefuel_no_price">Цена неизвестна</string>
-  <string name="livefuel_community">Отметки водителей · %1$d мин назад</string>
+  <string name="livefuel_community">Совпало отметок %1$d из %2$d · %3$d мин назад</string>
   <string name="livefuel_my_note">На этом устройстве · %1$d мин назад</string>
   <string name="livefuel_price_age">\u0020· Цена %1$d мин назад</string>
   <string name="livefuel_consent">Опубликовать отметку на час? LiveFuel получит номер АЗС, топливо, статус, цену, если указана, время, платформу и случайный код на день. GPS не отправляется.</string>
