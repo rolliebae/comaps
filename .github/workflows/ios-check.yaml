@@ -142,6 +142,30 @@ jobs:
         shell: bash
         run: git submodule update --depth 1 --init --recursive --jobs=8
 
+      - name: Expose ICU transliteration tools
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          if ! command -v uconv >/dev/null 2>&1; then
+            icu_bin=""
+            while IFS= read -r formula; do
+              [[ "$formula" == icu4c || "$formula" == icu4c@* ]] || continue
+              candidate="$(brew --prefix "$formula")/bin"
+              if [[ -x "$candidate/uconv" ]]; then
+                icu_bin="$candidate"
+                break
+              fi
+            done < <(brew list --formula)
+            if [[ -z "$icu_bin" ]]; then
+              HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install icu4c
+              icu_bin="$(brew --prefix icu4c)/bin"
+            fi
+            echo "$icu_bin" >> "$GITHUB_PATH"
+            export PATH="$icu_bin:$PATH"
+          fi
+          command -v uconv
+          uconv -V
+
       - name: Configure repository
         shell: bash
         run: ./configure.sh
