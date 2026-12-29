@@ -127,11 +127,21 @@ final class LiveFuelClient
       String code = row.getString("code");
       if (!"ai95".equals(code) && !"ai92".equals(code) && !"diesel".equals(code))
         continue;
+      int count = row.getInt("reports");
+      int supporting = row.optInt("supporting_reports", count);
+      if (count < 0 || supporting < 0 || supporting > count)
+        throw new JSONException("Invalid vote counts");
+      for (var existing : fuels)
+        if (existing.code.equals(code))
+          throw new JSONException("Duplicate grade");
       Double price = FuelPolicy.price(row.optString("price_median", ""));
-      fuels.add(new LiveFuelState.FuelState(code, row.getString("status"), row.getInt("reports"),
+      fuels.add(new LiveFuelState.FuelState(code, row.getString("status"), count,
                                             price, row.optString("last_report_at", null),
-                                            row.optString("price_at", null)));
+                                            row.optString("price_at", null), supporting,
+                                            row.optString("valid_until", null)));
     }
+    if (fuels.size() != 3)
+      throw new JSONException("Missing grade");
     return new LiveFuelState(fuels);
   }
 }

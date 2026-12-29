@@ -10,14 +10,16 @@ import java.util.regex.Pattern;
 final class FuelPolicy
 {
   private static final Pattern PRICE = Pattern.compile("[0-9]{1,3}([.,][0-9]{1,2})?");
-  private static final Pattern STATION_NUMBER = Pattern.compile("(?:№|#|аз[ск]\\s*|mj)\\s*([0-9]+)");
+  private static final Pattern BRAND = Pattern.compile("(?:^|[^\\p{L}\\d])(?:роснефть|rosneft)(?!\\p{L})");
+  private static final Pattern STATION_NUMBER =
+      Pattern.compile("(?:№|#|аз[ск]|mj|роснефть|rosneft)\\s*[-–]?\\s*([0-9]+)");
 
   private FuelPolicy() {}
 
   static boolean rosneft(String name)
   {
     String value = name.toLowerCase(Locale.ROOT);
-    return value.contains("роснефть") || value.contains("rosneft");
+    return BRAND.matcher(value).find();
   }
 
   static boolean matches(double meters, boolean fuel, boolean bookmark, String title, String secondary, String expected)
@@ -38,7 +40,12 @@ final class FuelPolicy
     }
     // GPX bookmarks and links opened from the route page carry the exact station label.
     if (bookmark || !fuel)
-      return meters <= 20 && identified && title.startsWith("Роснефть " + expected);
+    {
+      String prefix = "Роснефть " + expected;
+      if (meters > 20 || !identified || !title.startsWith(prefix))
+        return false;
+      return title.length() == prefix.length() || !Character.isLetterOrDigit(title.codePointAt(prefix.length()));
+    }
     return true;
   }
 
@@ -49,6 +56,20 @@ final class FuelPolicy
       return null;
     double parsed = Double.parseDouble(text.replace(',', '.'));
     return parsed > 0 && parsed <= 999.99 ? parsed : null;
+  }
+
+  static boolean expired(String validUntil, Instant now)
+  {
+    if (validUntil == null)
+      return false; // Older servers and private notes only have a report timestamp.
+    try
+    {
+      return !now.isBefore(Instant.parse(validUntil));
+    }
+    catch (DateTimeParseException ignored)
+    {
+      return true;
+    }
   }
 
   static long ageMinutes(String value, Instant now)

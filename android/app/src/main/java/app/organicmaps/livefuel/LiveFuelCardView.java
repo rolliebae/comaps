@@ -144,8 +144,7 @@ public class LiveFuelCardView extends LinearLayout
       mLocation.setText(mStop.address + (mStop.officialIdentityVerified ? "" : getContext().getString(R.string.livefuel_partner)));
     mReport.setText(shared ? R.string.livefuel_report : R.string.livefuel_note);
     mRefresh.setVisibility(shared ? VISIBLE : GONE);
-    mSources.setVisibility(shared || FuelPolicy.rosneft(point.getTitle() + " " + point.getSecondaryTitle()
-                                                       + " " + point.getSubtitle()) ? VISIBLE : GONE);
+    mSources.setVisibility(VISIBLE);
     mAdd.setVisibility(canAdd() ? VISIBLE : GONE);
     busy(false);
     render();
@@ -223,9 +222,20 @@ public class LiveFuelCardView extends LinearLayout
     var stop = mStop;
     String[] links = {stop == null ? GdeBenzRouteIntegration.ROSNEFT_URL : stop.gdeBenzPrimaryUrl,
         GdeBenzRouteIntegration.AI95_URL, FuelStationSourceBinding.ROSNEFT_STATIONS_URL,
-        GdeBenzRouteIntegration.RESERVE_ROSNEFT_URL, LiveFuelClient.BASE};
+        GdeBenzRouteIntegration.RESERVE_ROSNEFT_URL, LiveFuelClient.BASE + "/#fuel=" + CODES[mGradeIndex]};
+    var stops = FuelStationSourceBinding.stops();
+    String[] sources = getResources().getStringArray(R.array.livefuel_links);
+    String[] items = new String[stops.length + sources.length];
+    for (int i = 0; i < stops.length; i++)
+      items[i] = getContext().getString(R.string.livefuel_route, stops[i].kilometer, stops[i].rosneftStationId);
+    System.arraycopy(sources, 0, items, stops.length, sources.length);
     mDialog = new AlertDialog.Builder(getContext()).setTitle(R.string.livefuel_sources)
-        .setItems(R.array.livefuel_links, (d, i) -> GdeBenzRouteIntegration.open(getContext(), links[i], stop)).show();
+        .setItems(items, (d, i) -> {
+          if (i < stops.length)
+            GdeBenzRouteIntegration.showStop(getContext(), stops[i]);
+          else
+            GdeBenzRouteIntegration.open(getContext(), links[i - stops.length], stop);
+        }).show();
   }
 
   private void busy(boolean loading)
@@ -318,7 +328,7 @@ public class LiveFuelCardView extends LinearLayout
       String time = note.getString("time");
       if (FuelPolicy.ageMinutes(time, Instant.now()) >= 0)
         return new LiveFuelState.FuelState(CODES[mGradeIndex], note.getString("status"), 1,
-                                           FuelPolicy.price(note.optString("price", "")), time, time);
+                                           FuelPolicy.price(note.optString("price", "")), time, time, 1, null);
     }
     catch (JSONException ignored) {}
     mPrefs.edit().remove(key).apply();
@@ -333,11 +343,15 @@ public class LiveFuelCardView extends LinearLayout
     mGrade.setText(grades()[mGradeIndex] + " ▾");
     var fuel = selectedFuel();
     Instant now = Instant.now();
+    if (fuel != null && (fuel.reports == 0 || FuelPolicy.expired(fuel.validUntil, now)))
+      fuel = null;
     long age = fuel == null ? -1 : FuelPolicy.ageMinutes(fuel.lastReportAt, now);
     int index = fuel == null ? -1 : Arrays.asList(STATUSES).indexOf(fuel.status);
     if (age < 0 || index < 0)
     {
-      boolean conflict = fuel != null && "unknown".equals(fuel.status) && fuel.reports > 0;
+      boolean conflict = fuel != null && "unknown".equals(fuel.status) && fuel.validUntil != null;
+      if (conflict)
+        postDelayed(mExpire, 15000);
       mStatus.setText(conflict ? R.string.livefuel_conflict : R.string.livefuel_no_reports);
       mMeta.setText(mStop == null ? R.string.livefuel_local : mState == null ? R.string.livefuel_prompt
                                                                              : R.string.livefuel_external);
@@ -347,9 +361,10 @@ public class LiveFuelCardView extends LinearLayout
     boolean priced = fuel.price != null && costAge >= 0 && !"unavailable".equals(fuel.status);
     String price = priced ? getContext().getString(R.string.livefuel_price, fuel.price)
                           : getContext().getString(R.string.livefuel_no_price);
-    mStatus.setText(getContext().getString(LABELS[index]) + "  ·  " + price);
-    String meta = getContext().getString(mStop == null ? R.string.livefuel_my_note : R.string.livefuel_community, age);
-    if (priced && costAge != age)
+    mStatus.setText(getContext().getString(LABELS[index]) + ("unavailable".equals(fuel.status) ? "" : "  ·  " + price));
+    String meta = mStop == null ? getContext().getString(R.string.livefuel_my_note, age)
+        : getContext().getString(R.string.livefuel_community, fuel.supporting, fuel.reports, age);
+    if (priced)
       meta += getContext().getString(R.string.livefuel_price_age, costAge);
     mMeta.setText(meta);
     postDelayed(mExpire, 15000);

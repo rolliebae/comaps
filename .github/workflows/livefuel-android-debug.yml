@@ -28,6 +28,13 @@ jobs:
           submodules: false
           fetch-depth: 1
 
+      - name: Check route filters and report aggregation
+        run: |
+          node --test livefuel/tests/route.test.mjs
+          python3 -m venv "$RUNNER_TEMP/livefuel"
+          "$RUNNER_TEMP/livefuel/bin/pip" install -q -r livefuel/requirements.txt
+          "$RUNNER_TEMP/livefuel/bin/python" -m unittest discover -s livefuel/tests -v
+
       - name: Update submodules shallow and in parallel
         timeout-minutes: 20
         run: |

@@ -111,3 +111,55 @@ class LiveFuelTest(unittest.TestCase):
         self.assertEqual(manifest["display"], "standalone")
         for path in ["/web/icon-180.png"] + [icon["src"] for icon in manifest["icons"]]:
             self.assertEqual(self.client.get(path).headers["content-type"], "image/png")
+
+    def test_expiring_majority_and_price_range(self):
+        started = self.now
+        self.send(63.03)
+        self.now += 60
+        self.send(65.04, key=str(uuid4()))
+        self.now += 60
+        self.send(status="unavailable", key=str(uuid4()))
+        row = self.ai95()
+        self.assertEqual((row["reports"], row["supporting_reports"], row["price_reports"]), (3, 2, 2))
+        self.assertEqual((row["price_min"], row["price_median"], row["price_max"]), (63.03, 64.04, 65.04))
+        self.assertEqual(row["valid_until"], api.stamp(started + 3600))
+        self.now = started + 3600
+        tie = self.ai95()
+        self.assertEqual((tie["status"], tie["reports"], tie["supporting_reports"]), ("unknown", 2, 0))
+        self.assertEqual(tie["price_reports"], 0)
+        for key in ["price_min", "price_median", "price_max", "price_at", "last_report_at"]:
+            self.assertIsNone(tie[key])
+        self.assertEqual(tie["valid_until"], api.stamp(self.now + 60))
+        self.now += 60
+        self.assertEqual(self.ai95()["status"], "unavailable")
+        self.now += 60
+        self.assertIsNone(self.ai95()["valid_until"])
+
+    def test_expiring_price_without_status_change(self):
+        self.send(60)
+        self.now += 90
+        self.send(68, key=str(uuid4()))
+        self.assertEqual(self.ai95()["price_median"], 64)
+        self.now += 3510
+        row = self.ai95()
+        self.assertEqual((row["price_min"], row["price_median"], row["price_max"]), (68, 68, 68))
+        self.assertEqual(row["price_reports"], 1)
+
+    def test_rate_limit_and_time_order(self):
+        self.assertEqual(self.send(63).status_code, 201)
+        self.now += 30
+        for offset in (-30, -40):
+            result = self.send(61, observed_at=api.stamp(self.now + offset))
+            self.assertEqual(result.status_code, 429)
+            self.assertIn("Retry-After", result.headers)
+        self.assertEqual(self.ai95()["price_median"], 63)
+        self.assertEqual(self.send(64, observed_at=api.stamp(self.now + 29)).status_code, 201)
+        self.assertEqual(self.ai95()["last_report_at"], api.stamp(self.now))
+
+    def test_web_permissions_and_validation(self):
+        for price in ["+12", "1e2", " 61.00", "64,01", "64.001", True]:
+            self.assertEqual(self.send(price).status_code, 422)
+        self.client.headers["Sec-Fetch-Site"] = "cross-site"
+        self.assertEqual(self.send(64).status_code, 403)
+        self.assertEqual(self.ai95()["reports"], 0)
+        self.assertIn("geolocation=()", self.client.get("/").headers["Permissions-Policy"])

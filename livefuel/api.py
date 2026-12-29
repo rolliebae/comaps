@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from itertools import count
 import json
+import re
 from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
 from statistics import median
@@ -14,13 +15,16 @@ from uuid import UUID
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 HERE = Path(__file__).resolve().parent
 PLAN = HERE.parent / "docs" / "routes" / "zernograd-moscow-rosneft-ai95"
 REGISTRY = json.loads(PLAN.with_suffix(".json").read_text(encoding="utf-8"))["fuel_stops"]
 STATIONS = {s["livefuel_id"]: s for s in REGISTRY}
-assert len(STATIONS) == len(REGISTRY) == len({s["route_stop_id"] for s in REGISTRY})
+if (not REGISTRY or len(STATIONS) != len(REGISTRY) or
+        len({s["route_stop_id"] for s in REGISTRY}) != len(REGISTRY) or
+        any(a["m4_km"] <= b["m4_km"] for a, b in zip(REGISTRY, REGISTRY[1:]))):
+    raise ValueError("M-4 stops require unique identifiers and descending northbound markers")
 FUELS = {"ai95": "АИ-95", "ai92": "АИ-92", "diesel": "ДТ"}
 WINDOW = 3600
 MAX_REPORTS = 256
@@ -34,6 +38,14 @@ class Fuel(BaseModel):
     type: Literal["ai95", "ai92", "diesel"]
     availability: Status
     price: Decimal | None = Field(default=None, gt=0, le=999.99, decimal_places=2, allow_inf_nan=False)
+
+    @field_validator("price", mode="before")
+    @classmethod
+    def validate_rubles(cls, value):
+        # Match the clients. Reject boolean, non-finite, signed and exponent strings early.
+        if value is not None and not re.fullmatch(r"[0-9]{1,3}(?:[.][0-9]{1,2})?", str(value)):
+            raise ValueError("Use rubles with at most two decimal places")
+        return value
 
     @model_validator(mode="after")
     def check_price(self):
@@ -84,7 +96,14 @@ def fuel_state(sid, code, now):
     latest = max((t for t, _ in matching), default=None)
     # A status-only vote must never renew an old price.
     priced = max((t for t, f in matching if f.price is not None), default=None)
+    # The next expiry can change a majority, a tie or the median, even if a newer
+    # vote remains valid. Clients must discard the snapshot at that boundary.
+    expiry = min((t + WINDOW for t, _ in recent), default=None)
     return dict(code=code, name=FUELS[code], status=status, reports=len(recent),
+                supporting_reports=len(matching), price_reports=len(prices),
+                price_min=float(min(prices)) if prices else None,
+                price_max=float(max(prices)) if prices else None,
+                valid_until=stamp(expiry) if expiry is not None else None,
                 last_report_at=stamp(latest) if latest is not None else None,
                 price_median=float(price) if price is not None else None,
                 price_at=stamp(priced) if priced is not None else None)
@@ -104,6 +123,7 @@ async def response_policy(request: Request, call_next):
     public = path in ("/", "/sw.js", "/route.gpx", "/stops.json") or path.startswith("/web/")
     response.headers["Cache-Control"] = "no-cache" if public else "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
@@ -141,7 +161,7 @@ async def route():
 @app.get("/healthz")
 async def health():
     prune(time.time())
-    return {"ok": True, "stations": len(STATIONS), "ttl_seconds": WINDOW}
+    return {"ok": True, "stations": len(STATIONS), "ttl_seconds": WINDOW, "schema": 2}
 
 
 @app.get("/api/v1/stations")
@@ -178,6 +198,8 @@ async def station_detail(station_id: int):
 
 @app.post("/api/v1/reports", status_code=201)
 async def report(request: Request, x_device_id: Annotated[UUID, Header()]):
+    if request.headers.get("sec-fetch-site", "none") == "cross-site":
+        raise HTTPException(403)
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415)
     body = bytearray()
@@ -200,10 +222,11 @@ async def report(request: Request, x_device_id: Annotated[UUID, Header()]):
     prune(now)
     bucket = observations[data.station_id, fuel.type]
     old = bucket.get(x_device_id)
+    observed = min(observed, now)
     if len(writes) >= writes.maxlen or (old and (now - old[1] < 30 or observed <= old[0])):
         raise HTTPException(429, "Please wait before reporting again", headers={"Retry-After": "60"})
     if not old and len(bucket) >= MAX_REPORTS:
         raise HTTPException(429, "Station report capacity reached")
     writes.append(now)
-    bucket[x_device_id] = (min(observed, now), now, fuel)
+    bucket[x_device_id] = (observed, now, fuel)
     return {"id": next(serial), "station": detail(station, now)}
