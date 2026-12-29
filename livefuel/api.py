@@ -100,7 +100,9 @@ def detail(station, now):
 @app.middleware("http")
 async def response_policy(request: Request, call_next):
     response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
+    path = request.url.path
+    public = path in ("/", "/sw.js", "/route.gpx", "/stops.json") or path.startswith("/web/")
+    response.headers["Cache-Control"] = "no-cache" if public else "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = (
@@ -112,6 +114,22 @@ async def response_policy(request: Request, call_next):
 @app.get("/")
 async def home():
     return FileResponse(HERE / "web" / "index.html")
+
+
+@app.get("/sw.js")
+async def worker():
+    return FileResponse(HERE / "web" / "sw.js", media_type="text/javascript")
+
+
+def route_stop(s):
+    return dict(id=s["livefuel_id"], name=s["rosneft"]["station_id_label"],
+                lat=s["lat"], lon=s["lon"], km=s["m4_km"], verified=s["rosneft"]["official_identity_verified"],
+                address=s["rosneft"]["address"], check_url=s["gdebenz"]["primary_url"])
+
+
+@app.get("/stops.json")
+async def offline_stops():
+    return [route_stop(s) for s in REGISTRY]
 
 
 @app.get("/route.gpx")
@@ -130,10 +148,7 @@ async def health():
 async def stations():
     now = time.time()
     prune(now)
-    return [dict(detail(s, now), lat=s["lat"], lon=s["lon"], km=s["m4_km"],
-                 verified=s["rosneft"]["official_identity_verified"],
-                 address=s["rosneft"]["address"], check_url=s["gdebenz"]["primary_url"])
-            for s in REGISTRY]
+    return [route_stop(s) | detail(s, now) for s in REGISTRY]
 
 
 @app.get("/api/v1/stations/nearby")
