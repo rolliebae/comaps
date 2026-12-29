@@ -19,7 +19,11 @@ function km(a, b) {
 export function indexCatalog(rows, route, point) {
   return [...route, ...rows].map(stop => {
     const title = stop.osm ? stop.name : 'Роснефть ' + stop.name;
+    // A route address lists the region and then the locality. Match it as a place,
+    // never as a highway name like «Москва – Ростов-на-Дону».
+    const town = stop.town?.split(',')[0] || (!stop.osm && stop.address?.split(',')[1]) || '';
     return {
+      town: normalize(town.replace(/^(?:г[.]\s*|город\s+)/i, '')),
       stop, distance: point ? Math.min(km(point, stop), stop.pump ? km(point, stop.pump) : Infinity) : null,
       terms: normalize([title, stop.town, stop.address, stop.km, stop.osm || stop.pump?.osm].join(' '))
     };
@@ -29,13 +33,15 @@ export function indexCatalog(rows, route, point) {
 // Keep search, filters, favourites and distances on the device. Only expand matching cards.
 export function directoryResults(index, activity, options, now = Date.now()) {
   const {grade, query, order, available, listed, saved, favorites, point} = options;
-  const words = normalize(query).split(' ').filter(Boolean);
+  const phrase = normalize(query);
+  const city = phrase && index.some(item => item.town === phrase);
+  const words = phrase.split(' ').filter(Boolean);
   const hits = [];
   for (const item of index) {
     const {stop, terms} = item;
     if (saved && !favorites.has(stop.id)) continue;
     if (listed && !stop.grades?.includes(grade)) continue;
-    if (words.length && !words.every(word => terms.includes(word))) continue;
+    if (city ? item.town !== phrase : words.length && !words.every(word => terms.includes(word))) continue;
     const fuel = activity?.[stop.id]?.find(f => f.code === grade);
     const state = fuel && reading(fuel, now);
     if (available && state?.status !== 'available') continue;

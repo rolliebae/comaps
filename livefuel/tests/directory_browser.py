@@ -22,6 +22,8 @@ def check(pw, engine):
             expect(page.locator("article")).to_have_count(12)
             page.locator("#towns button").first.click()
             expect(page.locator("#query")).to_have_value("Москва")
+            expect(page.locator("article .km").first).to_contain_text("Москва")
+            expect(page.locator("article").filter(has_text="MJ247")).to_have_count(0)
             expect(page.locator("#pages")).to_be_visible()
             page.locator("#next").click()
             expect(page.locator("#pages span")).to_contain_text("13–24")

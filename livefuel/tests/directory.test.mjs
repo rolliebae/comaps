@@ -50,3 +50,19 @@ test('a pump and its planned waypoint resolve to one report and one favourite', 
     assert.equal(card.stop.route_stop_id,'rosneft-50');
   }
 });
+test('a city query excludes distant roads named after that city', () => {
+  const stops = [
+    {id:3, name:'MJ247', address:'Московская область, Ступинский район, а/д Москва-Ростов-Дон'},
+    {id:1, name:'АЗС №50', address:'Воронежская область, Верхний Мамон, ул. Дорожная, 30'}
+  ];
+  const index = indexCatalog(rows, stops, null);
+  const search = query => directoryResults(index, {}, {...options, query});
+  for (const city of ['Москва','Санкт-Петербург','Казань','Новосибирск','Владивосток']) {
+    const matches = search(city);
+    assert.ok(matches.length > 10);
+    assert.ok(matches.every(m => m.item.town === city.toLowerCase().replace('-', ' ')));
+  }
+  assert.ok(search('Верхний Мамон').some(m => m.item.stop.id === 1));
+  assert.ok(search('Москва Ростов Дон').some(m => m.item.stop.id === 3));
+  assert.ok(search('Москва Лукойл').length > 0);
+});
