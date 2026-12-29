@@ -6,19 +6,20 @@
     "fuel": "AI-95",
     "routing_geometry_authority": "OpenStreetMap via CoMaps",
     "station_identity_authority": "Rosneft official public sources where verified",
-    "live_availability_source": "GdeBenz browser-only"
+    "live_availability_source": "Optional LiveFuel driver reports (60 min) and external GdeBenz browser links"
   },
   "source_policy": {
     "osm": {
       "role": "geometry_and_routing",
-      "binding": "coordinate_radius",
-      "match_radius_m": 750,
+      "binding": "rosneft_fuel_poi_or_named_waypoint",
+      "match_radius_m": 60,
       "expected_tags": {
         "amenity": "fuel",
         "brand": "Роснефть",
         "fuel:octane_95": "yes"
       },
-      "object_id_strategy": "not_frozen; OSM node/way ids may change"
+      "object_id_strategy": "not_frozen; OSM node/way ids may change",
+      "waypoint_radius_m": 20
     },
     "rosneft": {
       "role": "station_identity_and_fuel_capability",
@@ -34,6 +35,13 @@
       "reserve_brand_url": "https://www.gdebenz.org/brand/rosneft",
       "automated_access": false,
       "permanent_station_permalink_assumed": false
+    },
+    "livefuel": {
+      "mode": "opt_in",
+      "source": "community",
+      "ttl_seconds": 3600,
+      "currency": "RUB",
+      "gps_required": false
     }
   },
   "fuel_stops": [
@@ -61,7 +69,9 @@
         "primary_url": "https://gdebenz.ru/trassa/m4-don",
         "ai95_url": "https://gdebenz.ru/fuel/ai-95",
         "fallback_url": "https://www.gdebenz.org/brand/rosneft"
-      }
+      },
+      "livefuel_id": 1,
+      "m4_km": 711
     },
     {
       "route_stop_id": "rosneft-281",
@@ -87,7 +97,9 @@
         "primary_url": "https://gdebenz.ru/trassa/m4-don",
         "ai95_url": "https://gdebenz.ru/fuel/ai-95",
         "fallback_url": "https://www.gdebenz.org/brand/rosneft"
-      }
+      },
+      "livefuel_id": 2,
+      "m4_km": 424
     },
     {
       "route_stop_id": "rosneft-mj247",
@@ -113,7 +125,9 @@
         "primary_url": "https://gdebenz.ru/gde-zapravitsya/stupino",
         "ai95_url": "https://gdebenz.ru/fuel/ai-95",
         "fallback_url": "https://www.gdebenz.org/brand/rosneft"
-      }
+      },
+      "livefuel_id": 3,
+      "m4_km": 108
     }
   ]
 }

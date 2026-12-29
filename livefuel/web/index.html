@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#113c32">
+  <title>LiveFuel · АИ-95 на М-4</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <script defer src="/web/stations.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="row"><strong class="logo"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M5 4h7L8 28H0zm15 0h7l5 24H24zM15 4h2v7h-2zm-1 13h4v11h-4z"/></svg>LiveFuel</strong>
+        <a class="download" href="/route.gpx" download>Скачать GPX ↓</a></div>
+      <p class="kicker">М-4 &nbsp; / &nbsp; ДОН &nbsp; · &nbsp; НА СЕВЕР</p>
+      <h1>Зерноград <span>→</span> Москва</h1>
+      <div class="road" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="row"><span>711 км</span><span>424 км</span><span>108 км</span></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="row toolbar">
+      <label>Топливо <select id="fuel"><option value="ai95">АИ-95</option><option value="ai92">АИ-92</option><option value="diesel">ДТ</option></select></label>
+      <button id="refresh" class="link">↻ Обновить</button>
+    </div>
+    <p id="info" role="status">Загружаем отметки водителей…</p>
+    <section id="stations" aria-label="Заправки на маршруте"></section>
+    <footer>Тестовая версия · Отметки водителей за последний час. Цена за литр — медиана отметок с тем же статусом. Нет данных о цене или наличии — проверьте их перед заездом.
+      <p><a href="https://rosneft-azs.ru/stations">Каталог АЗС Роснефти ↗</a></p>
+    </footer>
+  </main>
+  <template id="station">
+    <article>
+      <div class="row"><div class="km"></div><span class="tag"></span></div>
+      <h2></h2>
+      <p class="address"></p>
+      <p class="price"></p>
+      <p class="updated"></p>
+      <div class="actions"><a class="primary">В CoMaps ↗</a><button class="secondary">Отметить</button></div>
+      <a class="check">Проверить на ГдеБЕНЗ ↗</a>
+    </article>
+  </template>
+  <dialog>
+    <form>
+      <h2 id="caption"></h2>
+      <p>Укажите, что видите на этой АЗС сейчас.</p>
+      <label>Наличие<select id="status" required><option value="">Выберите статус</option>
+      <option value="available">Есть</option><option value="queue">Очередь</option>
+      <option value="low">Осталось мало</option><option value="limited">Лимит</option>
+      <option value="unavailable">Нет топлива</option></select></label>
+      <label id="price-field">Цена, ₽/л · необязательно<input id="amount" inputmode="decimal" maxlength="6" placeholder="Например, 64,50"></label>
+      <p>Статус и цена будут общедоступны до часа. Отправим номер точки, время и случайный код для учёта повторов. GPS не запрашиваем.</p>
+      <p id="error" role="alert"></p>
+      <div class="actions"><button type="button" class="secondary" id="cancel">Отмена</button><button type="submit" class="primary" id="submit">Отправить</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

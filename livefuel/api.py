@@ -1,0 +1,194 @@
+"""One-worker LiveFuel pilot. Only the public M-4 station registry is addressable."""
+from collections import Counter, OrderedDict, deque
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from itertools import count
+import json
+from math import asin, cos, radians, sin, sqrt
+from pathlib import Path
+from statistics import median
+import time
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+HERE = Path(__file__).resolve().parent
+PLAN = HERE.parent / "docs" / "routes" / "zernograd-moscow-rosneft-ai95"
+REGISTRY = json.loads(PLAN.with_suffix(".json").read_text(encoding="utf-8"))["fuel_stops"]
+STATIONS = {s["livefuel_id"]: s for s in REGISTRY}
+assert len(STATIONS) == len(REGISTRY) == len({s["route_stop_id"] for s in REGISTRY})
+FUELS = {"ai95": "АИ-95", "ai92": "АИ-92", "diesel": "ДТ"}
+WINDOW = 3600
+MAX_REPORTS = 256
+Status = Literal["available", "queue", "low", "limited", "unavailable"]
+app = FastAPI(title="LiveFuel · M-4", docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/web", StaticFiles(directory=HERE / "web"), name="web")
+
+
+class Fuel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["ai95", "ai92", "diesel"]
+    availability: Status
+    price: Decimal | None = Field(default=None, gt=0, le=999.99, decimal_places=2, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def check_price(self):
+        if self.availability == "unavailable" and self.price is not None:
+            raise ValueError("No current price when unavailable")
+        return self
+
+
+class Report(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    station_id: int = Field(strict=True, gt=0)
+    route_stop_id: str = Field(max_length=48)
+    platform: Literal["android", "ios", "web"]
+    observed_at: AwareDatetime
+    general_status: Status
+    fuels: list[Fuel] = Field(min_length=1, max_length=1)
+
+
+# Async handlers update these bounded collections without yielding. Run one worker.
+# Keep one observation per station, fuel and random client key. No location history.
+observations = {(sid, code): OrderedDict() for sid in STATIONS for code in FUELS}
+writes = deque(maxlen=90)
+serial = count(1)
+
+
+def stamp(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def prune(now):
+    for bucket in observations.values():
+        for key, (observed, _, _) in list(bucket.items()):
+            if now - observed >= WINDOW:
+                del bucket[key]
+    while writes and writes[0] <= now - 60:
+        writes.popleft()
+
+
+def fuel_state(sid, code, now):
+    recent = [(t, f) for t, _, f in observations[sid, code].values() if 0 <= now - t < WINDOW]
+    votes = Counter(f.availability for _, f in recent).most_common()
+    status = "unknown"
+    if votes and votes[0][1] > len(recent) / 2:
+        status = votes[0][0]
+    matching = [(t, f) for t, f in recent if f.availability == status]
+    prices = [f.price for _, f in matching if f.price is not None]
+    price = median(prices).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if prices else None
+    latest = max((t for t, _ in matching), default=None)
+    # A status-only vote must never renew an old price.
+    priced = max((t for t, f in matching if f.price is not None), default=None)
+    return dict(code=code, name=FUELS[code], status=status, reports=len(recent),
+                last_report_at=stamp(latest) if latest is not None else None,
+                price_median=float(price) if price is not None else None,
+                price_at=stamp(priced) if priced is not None else None)
+
+
+def detail(station, now):
+    sid = station["livefuel_id"]
+    return dict(id=sid, name=station["rosneft"]["station_id_label"],
+                route_stop_id=station["route_stop_id"], currency="RUB", ttl_seconds=WINDOW,
+                source="community", fuels=[fuel_state(sid, code, now) for code in FUELS])
+
+
+@app.middleware("http")
+async def response_policy(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+        "object-src 'none'; form-action 'self'")
+    return response
+
+
+@app.get("/")
+async def home():
+    return FileResponse(HERE / "web" / "index.html")
+
+
+@app.get("/route.gpx")
+async def route():
+    return FileResponse(PLAN.with_suffix(".gpx"), media_type="application/gpx+xml",
+                        filename=PLAN.name + ".gpx")
+
+
+@app.get("/healthz")
+async def health():
+    prune(time.time())
+    return {"ok": True, "stations": len(STATIONS), "ttl_seconds": WINDOW}
+
+
+@app.get("/api/v1/stations")
+async def stations():
+    now = time.time()
+    prune(now)
+    return [dict(detail(s, now), lat=s["lat"], lon=s["lon"], km=s["m4_km"],
+                 verified=s["rosneft"]["official_identity_verified"],
+                 address=s["rosneft"]["address"], check_url=s["gdebenz"]["primary_url"])
+            for s in REGISTRY]
+
+
+@app.get("/api/v1/stations/nearby")
+async def nearby(lat: Annotated[float, Query(ge=-90, le=90)],
+                 lon: Annotated[float, Query(ge=-180, le=180)],
+                 radius_km: Annotated[float, Query(gt=0, le=1)] = 0.1,
+                 limit: Annotated[int, Query(ge=1, le=3)] = 1):
+    """Compatibility lookup for a selected POI. Mobile route clients use ids."""
+    matches = []
+    for sid, station in STATIONS.items():
+        a = sin(radians(lat - station["lat"]) / 2) ** 2 + (
+            cos(radians(lat)) * cos(radians(station["lat"])) * sin(radians(lon - station["lon"]) / 2) ** 2)
+        distance = 12742 * asin(sqrt(min(1, a)))
+        if distance <= radius_km:
+            matches.append(dict(id=sid, route_stop_id=station["route_stop_id"], distance_km=distance))
+    return sorted(matches, key=lambda x: x["distance_km"])[:limit]
+
+
+@app.get("/api/v1/stations/{station_id}")
+async def station_detail(station_id: int):
+    if station_id not in STATIONS:
+        raise HTTPException(404)
+    now = time.time()
+    prune(now)
+    return detail(STATIONS[station_id], now)
+
+
+@app.post("/api/v1/reports", status_code=201)
+async def report(request: Request, x_device_id: Annotated[UUID, Header()]):
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415)
+    body = bytearray()
+    async for part in request.stream():
+        if len(body) + len(part) > 2048:
+            raise HTTPException(413)
+        body.extend(part)
+    try:
+        data = Report.model_validate_json(body)
+    except ValidationError:
+        return JSONResponse({"detail": "Invalid report"}, status_code=422)
+    station = STATIONS.get(data.station_id)
+    if not station or station["route_stop_id"] != data.route_stop_id:
+        raise HTTPException(404)
+    now = time.time()
+    observed = data.observed_at.timestamp()
+    fuel = data.fuels[0]
+    if not -30 <= now - observed <= 300 or data.general_status != fuel.availability:
+        raise HTTPException(422, "Check time and status")
+    prune(now)
+    bucket = observations[data.station_id, fuel.type]
+    old = bucket.get(x_device_id)
+    if len(writes) >= writes.maxlen or (old and (now - old[1] < 30 or observed <= old[0])):
+        raise HTTPException(429, "Please wait before reporting again", headers={"Retry-After": "60"})
+    if not old and len(bucket) >= MAX_REPORTS:
+        raise HTTPException(429, "Station report capacity reached")
+    writes.append(now)
+    bucket[x_device_id] = (min(observed, now), now, fuel)
+    return {"id": next(serial), "station": detail(station, now)}
