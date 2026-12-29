@@ -75,8 +75,8 @@ public class MapObject implements PlacePageData
   private String mWikiArticle;
   @NonNull
   private final String mOsmDescription;
-  @Nullable
-  private List<String> mRawTypes;
+  @NonNull
+  private List<String> mRawTypes = new ArrayList<>();
 
   public MapObject(@NonNull FeatureId featureId, @MapObjectType int mapObjectType, String title,
                    @Nullable String secondaryTitle, String subtitle, String address, double lat, double lon,
@@ -316,6 +316,11 @@ public class MapObject implements PlacePageData
   public boolean hasPhoneNumber()
   {
     return !TextUtils.isEmpty(getMetadata(Metadata.MetadataType.FMD_PHONE_NUMBER));
+  }
+
+  public boolean isFuelStation()
+  {
+    return mRawTypes.contains("amenity-fuel");
   }
 
   public boolean hasAtm()

@@ -1,44 +1,37 @@
 package app.organicmaps.livefuel;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public final class LiveFuelState
+final class LiveFuelState
 {
-  public final long stationId;
-  public final double distanceKm;
-  @NonNull public final String stationName;
-  @NonNull public final List<FuelState> fuels;
+  final List<FuelState> fuels;
 
-  public LiveFuelState(long stationId, double distanceKm, @NonNull String stationName,
-                       @NonNull List<FuelState> fuels)
+  LiveFuelState(List<FuelState> fuels)
   {
-    this.stationId = stationId;
-    this.distanceKm = distanceKm;
-    this.stationName = stationName;
-    this.fuels = Collections.unmodifiableList(fuels);
+    this.fuels = Collections.unmodifiableList(new ArrayList<>(fuels));
   }
 
-  public static final class FuelState
+  static final class FuelState
   {
-    @NonNull public final String code;
-    @NonNull public final String name;
-    @NonNull public final String status;
-    public final double confidence;
-    @Nullable public final Double price;
-    @Nullable public final String lastReportAt;
+    final String code;
+    final String status;
+    final int reports;
+    @Nullable final Double price;
+    @Nullable final String lastReportAt;
+    @Nullable final String priceAt;
 
-    public FuelState(@NonNull String code, @NonNull String name, @NonNull String status,
-                     double confidence, @Nullable Double price, @Nullable String lastReportAt)
+    FuelState(String code, String status, int reports, @Nullable Double price, @Nullable String lastReportAt,
+              @Nullable String priceAt)
     {
       this.code = code;
-      this.name = name;
       this.status = status;
-      this.confidence = confidence;
+      this.reports = reports;
       this.price = price;
       this.lastReportAt = lastReportAt;
+      this.priceAt = priceAt;
     }
   }
 }

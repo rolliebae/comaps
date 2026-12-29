@@ -1,24 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="livefuel_api_base_url" translatable="false">http://10.0.2.2:8000</string>
-  <string name="livefuel_title">Fuel right now</string>
-  <string name="livefuel_loading">Loading fresh station status…</string>
-  <string name="livefuel_no_live_data">No live data for this station</string>
-  <string name="livefuel_no_reports">No recent reports yet</string>
-  <string name="livefuel_waiting_for_reports">Waiting for fresh confirmations</string>
-  <string name="livefuel_updated_minutes">Updated %1$d min ago</string>
-  <string name="livefuel_confirm">Confirm</string>
-  <string name="livefuel_report">Report change</string>
+  <string name="livefuel_title">LiveFuel · Personal note</string>
+  <string name="livefuel_route">M-4 · km %1$d · %2$s</string>
+  <string name="livefuel_partner">\u0020· Partner listing</string>
+  <string name="livefuel_loading">Updating…</string>
+  <string name="livefuel_cold_start">The pilot may take a minute to start.</string>
+  <string name="livefuel_refresh">Check driver reports</string>
+  <string name="livefuel_report">Report fuel or price</string>
+  <string name="livefuel_note">Make a private note</string>
+  <string name="livefuel_add">Add fuel stop to route</string>
+  <string name="livefuel_sources">Maps and external sources</string>
   <string name="livefuel_choose_fuel">Choose fuel</string>
-  <string name="livefuel_submit_failed">Could not send report: %1$s</string>
+  <string name="livefuel_no_reports">No fresh reports</string>
+  <string name="livefuel_conflict">Conflicting reports</string>
+  <string name="livefuel_external">Check the station before arrival.</string>
+  <string name="livefuel_prompt">LiveFuel will request this station by ID without sending your GPS location.</string>
   <string name="livefuel_status_available">Available</string>
   <string name="livefuel_status_queue">Queue</string>
-  <string name="livefuel_status_low">Low</string>
+  <string name="livefuel_status_low">Running low</string>
+  <string name="livefuel_status_limited">Limit</string>
   <string name="livefuel_status_unavailable">Unavailable</string>
-  <string name="livefuel_status_limited">Limited</string>
-  <string name="livefuel_status_unknown">Unknown</string>
-  <string name="livefuel_gdebenz_check">Check this Rosneft · AI-95 on GdeBenz</string>
-  <string name="livefuel_gdebenz_route_stop">Route fuel stop: Rosneft, AI-95</string>
-  <string name="livefuel_gdebenz_disclaimer">GdeBenz is used only for crowdsourced live status. CoMaps keeps station geometry from OSM and can fall back to the public Rosneft station catalog.</string>
-  <string name="livefuel_gdebenz_open_failed">Could not open GdeBenz, the Rosneft catalog, or a maps fallback.</string>
+  <string name="livefuel_optional_price">₽/L · optional</string>
+  <string name="livefuel_invalid_price">Enter 0.01–999.99 or leave blank.</string>
+  <string name="livefuel_price">%1$.2f ₽/L</string>
+  <string name="livefuel_no_price">Price unknown</string>
+  <string name="livefuel_community">Driver reports · %1$d min ago</string>
+  <string name="livefuel_my_note">Only on this device · %1$d min ago</string>
+  <string name="livefuel_price_age">\u0020· Price %1$d min ago</string>
+  <string name="livefuel_consent">Share this observation for up to one hour? LiveFuel receives the station, fuel, price if entered, time, platform and a random daily code. No GPS.</string>
+  <string name="livefuel_local">Only on this device. The note expires in an hour.</string>
+  <string name="livefuel_send">Send</string>
+  <string name="livefuel_save">Save</string>
+  <string name="livefuel_limited_rate">Try again in a minute</string>
+  <string name="livefuel_retry">Could not refresh</string>
+  <string name="livefuel_not_sent">Delivery unconfirmed. Refresh before trying again.</string>
+  <string name="livefuel_gdebenz_open_failed">Could not open a browser or map.</string>
+  <string name="livefuel_link_check">GdeBenz · station area</string>
+  <string name="livefuel_link_grade">GdeBenz · AI-95</string>
+  <string name="livefuel_link_official">Rosneft · station directory</string>
+  <string name="livefuel_link_reserve">GdeBenz · alternate site</string>
+  <string name="livefuel_link_stops">LiveFuel · all three stops</string>
+  <string name="livefuel_ai95">AI-95</string>
+  <string name="livefuel_ai92">AI-92</string>
+  <string name="livefuel_diesel">Diesel</string>
+  <string-array name="livefuel_grades">
+    <item>@string/livefuel_ai95</item>
+    <item>@string/livefuel_ai92</item>
+    <item>@string/livefuel_diesel</item>
+  </string-array>
+  <string-array name="livefuel_links">
+    <item>@string/livefuel_link_check</item>
+    <item>@string/livefuel_link_grade</item>
+    <item>@string/livefuel_link_official</item>
+    <item>@string/livefuel_link_reserve</item>
+    <item>@string/livefuel_link_stops</item>
+  </string-array>
 </resources>
