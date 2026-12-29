@@ -1,0 +1,38 @@
+name: LiveFuel OSM extract
+on:
+  workflow_dispatch:
+  push:
+    branches: [livefuel/catalog-source]
+    paths: ['.github/workflows/livefuel-catalog.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  filter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Install Osmium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+      - name: Extract stations and settlement names from Geofabrik
+        run: |
+          set -euo pipefail
+          curl --location --fail --silent --show-error --retry 2 -o ru.osm.pbf https://download.geofabrik.de/russia-latest.osm.pbf
+          osmium fileinfo ru.osm.pbf
+          osmium tags-filter ru.osm.pbf nwr/amenity=fuel n/place=city,town,village -t -o fuel.osm.pbf
+          rm ru.osm.pbf
+          osmium cat fuel.osm.pbf -f osm | gzip -1 > fuel.osm.gz
+          echo "© OpenStreetMap contributors · https://www.openstreetmap.org/copyright · ODbL 1.0 · Geofabrik Russia" > SOURCE.txt
+          osmium fileinfo -g header.option.osmosis_replication_timestamp fuel.osm.pbf >> SOURCE.txt || true
+          ls -lh fuel.osm.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: livefuel-osm-ru
+          path: |
+            fuel.osm.gz
+            SOURCE.txt
+          compression-level: 0
+          retention-days: 3
