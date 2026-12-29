@@ -1,14 +1,16 @@
-import CoreLocation
 import XCTest
+#if SWIFT_PACKAGE
+@testable import LiveFuelCore
+#else
 @testable import CoMaps__Debug_
+#endif
 
 final class LiveFuelTests: XCTestCase {
   func testStationMatching() {
     for stop in LiveFuelStop.stops {
-      let coordinate = CLLocationCoordinate2D(latitude: stop.latitude, longitude: stop.longitude)
       func match(_ title: String, _ bookmark: Bool) -> Int? {
-        LiveFuelStop.match(at: coordinate, title: title, secondary: nil, isFuel: !bookmark,
-                           isBookmark: bookmark)?.id
+        LiveFuelStop.match(latitude: stop.latitude, longitude: stop.longitude, title: title,
+                           secondary: nil, isFuel: !bookmark, isBookmark: bookmark)?.id
       }
       XCTAssertEqual(match("Роснефть " + stop.label + " — М-4", true), stop.id)
       XCTAssertEqual(match("Rosneft", false), stop.id)
@@ -16,8 +18,20 @@ final class LiveFuelTests: XCTestCase {
       XCTAssertNil(match("Другая сеть", false))
       XCTAssertNil(match("Роснефть АЗС №990", false))
     }
-    let away = CLLocationCoordinate2D(latitude: 50.178, longitude: 40.407089)
-    XCTAssertNil(LiveFuelStop.match(at: away, title: "Роснефть", secondary: nil, isFuel: true, isBookmark: false))
+  }
+
+  func testDistancesAndOppositeSide() {
+    let stop = LiveFuelStop.stops[1]
+    func lookup(_ latitude: Double, _ title: String, bookmark: Bool = false) -> Int? {
+      LiveFuelStop.match(latitude: latitude, longitude: stop.longitude, title: title,
+                         secondary: nil, isFuel: !bookmark, isBookmark: bookmark)?.id
+    }
+    XCTAssertEqual(lookup(stop.latitude + 0.0005, "Роснефть"), stop.id)
+    XCTAssertNil(lookup(stop.latitude + 0.0006, "Роснефть"))
+    XCTAssertNil(lookup(stop.latitude, "Роснефть АЗК №280"))
+    XCTAssertNil(lookup(stop.latitude + 0.0002, "Роснефть АЗК №281", bookmark: true))
+    XCTAssertNil(lookup(.nan, "Роснефть"))
+    XCTAssertNil(lookup(91, "Роснефть"))
   }
 
   func testRubles() {

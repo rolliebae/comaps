@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'iphone/**'
+      - 'livefuel/**'
+      - 'docs/routes/*.json'
+      - 'docs/routes/*.gpx'
       - '.github/workflows/ios-check.yaml'
   push:
     branches:
@@ -36,11 +39,46 @@ permissions:
   contents: read
 
 jobs:
+  livefuel-core:
+    name: LiveFuel Swift and API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run LiveFuel tests without a simulator
+        shell: bash
+        run: |
+          swift --version
+          project="$RUNNER_TEMP/LiveFuelCore"
+          mkdir -p "$project/Sources/LiveFuelCore" "$project/Tests/LiveFuelCoreTests"
+          cp iphone/Maps/UI/PlacePage/Components/LiveFuel.swift "$project/Sources/LiveFuelCore/"
+          cp iphone/Maps/Tests/UI/LiveFuelTests.swift "$project/Tests/LiveFuelCoreTests/"
+          cat >"$project/Package.swift" <<'SWIFT'
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(name: "LiveFuelCore", targets: [
+            .target(name: "LiveFuelCore"),
+            .testTarget(name: "LiveFuelCoreTests", dependencies: ["LiveFuelCore"])
+          ])
+          SWIFT
+          swift test --package-path "$project"
+      - name: Parse Swift sources
+        shell: bash
+        run: |
+          git ls-files -z -- 'iphone/*.swift' | xargs -0 -P 4 -n 1 swiftc -frontend -parse
+      - name: Test reports and route registry locally
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/livefuel"
+          "$RUNNER_TEMP/livefuel/bin/pip" install -q -r livefuel/requirements.txt
+          "$RUNNER_TEMP/livefuel/bin/python" -m unittest discover -s livefuel/tests -v
+
   ios-check:
     name: Build iOS
-    runs-on: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       LANG: en_US.UTF-8  # Fastlane complains that the terminal is using ASCII.
       LANGUAGE: en_US.UTF-8
       LC_ALL: en_US.UTF-8
@@ -49,7 +87,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        buildType: [Debug, Release]
+        include:
+          - buildType: Debug
+            runner: macos-15
+            xcode: '26.3'
+          - buildType: Release
+            runner: macos-latest
+            xcode: '26.6'
     # Cancels previous jobs if the same branch or PR was updated again.
     concurrency:
       group: ${{ github.workflow }}-${{ matrix.buildType }}-${{ github.event.pull_request.number || github.ref }}
@@ -107,7 +151,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Upload Test Results On Failure (Debug)
-        if: ${{ matrix.buildType == 'Debug' && failure() }}
+        if: ${{ matrix.buildType == 'Debug' && failure() && hashFiles('*.xcresult/**') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.TEST_RESULTS_BUNDLE_NAME }}-${{ github.run_number }}.xcresult

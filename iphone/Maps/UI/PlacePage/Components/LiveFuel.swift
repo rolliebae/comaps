@@ -1,5 +1,7 @@
-import CoreLocation
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 struct LiveFuelStop {
   let id: Int
@@ -20,14 +22,18 @@ struct LiveFuelStop {
                  latitude: 54.850270, longitude: 38.039720, verified: true, area: "gde-zapravitsya/stupino")
   ]
 
-  static func match(at coordinate: CLLocationCoordinate2D, title: String, secondary: String?,
+  static func match(latitude: Double, longitude: Double, title: String, secondary: String?,
                     isFuel: Bool, isBookmark: Bool) -> LiveFuelStop? {
-    guard CLLocationCoordinate2DIsValid(coordinate) else { return nil }
+    guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
     let text = (title + " " + (secondary ?? "")).lowercased()
     guard text.contains("роснефть") || text.contains("rosneft") else { return nil }
-    let point = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    // Use the same great-circle distance and Earth radius as the Android binding.
+    let radians = Double.pi / 180
     return stops.first { stop in
-      let distance = point.distance(from: CLLocation(latitude: stop.latitude, longitude: stop.longitude))
+      let dLat = sin((latitude - stop.latitude) * radians / 2)
+      let dLon = sin((longitude - stop.longitude) * radians / 2)
+      let a = dLat * dLat + cos(latitude * radians) * cos(stop.latitude * radians) * dLon * dLon
+      let distance = 12_742_000 * asin(sqrt(min(1, a)))
       guard distance <= 60 else { return false }
       let number = stop.label.filter { $0.isNumber }
       let pattern = #"(?:№|#|аз[ск]\s*|mj)\s*([0-9]+)"#

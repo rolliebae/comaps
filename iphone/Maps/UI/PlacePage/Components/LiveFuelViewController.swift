@@ -17,8 +17,9 @@ final class LiveFuelViewController: UIViewController {
 
   init?(data: PlacePageData) {
     guard !data.isMyPosition else { return nil }
-    let match = LiveFuelStop.match(at: data.locationCoordinate, title: data.previewData.title ?? "",
-                                   secondary: data.previewData.secondaryTitle,
+    let coordinate = data.locationCoordinate
+    let match = LiveFuelStop.match(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                                   title: data.previewData.title ?? "", secondary: data.previewData.secondaryTitle,
                                    isFuel: data.fuelStation, isBookmark: data.objectType == .bookmark)
     guard match != nil || data.fuelStation else { return nil }
     point = data
