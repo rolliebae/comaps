@@ -20,7 +20,8 @@ final class LiveFuelViewController: UIViewController {
     let coordinate = data.locationCoordinate
     let match = LiveFuelStop.match(latitude: coordinate.latitude, longitude: coordinate.longitude,
                                    title: data.previewData.title ?? "", secondary: data.previewData.secondaryTitle,
-                                   isFuel: data.fuelStation, isBookmark: data.objectType == .bookmark)
+                                   isFuel: data.fuelStation, isBookmark: data.objectType == .bookmark,
+                                   brand: data.fuelBrand)
     guard match != nil || data.fuelStation else { return nil }
     point = data
     stop = match
@@ -91,21 +92,33 @@ final class LiveFuelViewController: UIViewController {
       MWMPlacePageManagerHelper.routeAddStop(self.point)
     }, for: .touchUpInside)
 
-    if let stop {
+    do {
       let sources = UIButton(type: .system)
       add(sources, "sources", .plain())
-      let links = [("check", "https://gdebenz.ru/" + stop.area), ("grade", "https://gdebenz.ru/fuel/ai-95"),
+      let links = [("check", "https://gdebenz.ru/" + (stop?.area ?? "brand/rosneft")), ("grade", "https://gdebenz.ru/fuel/ai-95"),
                    ("official", "https://rosneft-azs.ru/stations"), ("reserve", "https://www.gdebenz.org/brand/rosneft"),
                    ("stops", LiveFuelService.base)]
       sources.showsMenuAsPrimaryAction = true
-      sources.menu = UIMenu(children: links.map { key, link in
+      let points = LiveFuelStop.stops.map { item in
+        UIAction(title: String(format: L("livefuel_route"), item.km, item.label)) { [weak self] _ in
+          guard let url = item.mapURL, DeepLinkHandler.shared.applicationDidOpenUrl(url) else {
+            self?.meta.text = L("livefuel_gdebenz_open_failed")
+            return
+          }
+        }
+      }
+      let external = links.map { key, link in
         UIAction(title: L("livefuel_link_" + key)) { [weak self] _ in
-          guard let url = URL(string: link) else { return }
-          UIApplication.shared.open(url) { success in
+          guard let self else { return }
+          let target = key == "stops" ? link + "/#fuel=" + self.code : link
+          guard let url = URL(string: target) else { return }
+          UIApplication.shared.open(url) { [weak self] success in
             if !success { self?.meta.text = L("livefuel_gdebenz_open_failed") }
           }
         }
-      })
+      }
+      sources.menu = UIMenu(children: [UIMenu(title: "М-4", options: .displayInline, children: points),
+                                      UIMenu(title: "", options: .displayInline, children: external)])
     }
     render()
   }
@@ -214,6 +227,7 @@ final class LiveFuelViewController: UIViewController {
         UserDefaults.standard.removeObject(forKey: noteKey)
       }
     }
+    if row?.isCurrent() == false { row = nil }
     guard let obs = row, let age = LiveFuelObservation.minutes(obs.lastReportAt),
           Self.statuses.contains(obs.status) else {
       let conflict = row?.status == "unknown" && (row?.reports ?? 0) > 0
@@ -221,14 +235,18 @@ final class LiveFuelViewController: UIViewController {
       meta.text = L(stop == nil ? "livefuel_local" : (state == nil ? "livefuel_prompt" : "livefuel_external"))
       return
     }
-    var subtitle = String(format: L(stop == nil ? "livefuel_my_note" : "livefuel_community"), age)
+    var subtitle = String(format: L("livefuel_my_note"), age)
+    if stop != nil {
+      let supporting = obs.supportingReports ?? obs.reports
+      subtitle = String(format: L("livefuel_community"), supporting, obs.reports, age)
+    }
     var price = L("livefuel_no_price")
     if let amount = obs.priceMedian, amount > 0, amount <= 999.99, obs.status != "unavailable",
        let priceAge = LiveFuelObservation.minutes(obs.priceAt) {
       price = String(format: L("livefuel_price"), locale: Locale.current, amount)
-      if age != priceAge { subtitle += String(format: L("livefuel_price_age"), priceAge) }
+      subtitle += String(format: L("livefuel_price_age"), priceAge)
     }
-    status.text = L("livefuel_status_" + obs.status) + " · " + price
+    status.text = L("livefuel_status_" + obs.status) + (obs.status == "unavailable" ? "" : " · " + price)
     meta.text = subtitle
   }
 }

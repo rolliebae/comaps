@@ -34,6 +34,35 @@ final class LiveFuelTests: XCTestCase {
     XCTAssertNil(lookup(91, "Роснефть"))
   }
 
+  func testRouteLinksAndStationIdentity() throws {
+    for s in LiveFuelStop.stops {
+      let link = try XCTUnwrap(s.mapURL)
+      let parts = try XCTUnwrap(URLComponents(url: link, resolvingAgainstBaseURL: false))
+      XCTAssertEqual(parts.scheme, "cm")
+      XCTAssertEqual(parts.host, "map")
+      XCTAssertEqual(parts.queryItems?.first?.value, "\(s.latitude),\(s.longitude)")
+      XCTAssertEqual(parts.queryItems?.last?.value, "Роснефть " + s.label)
+      func match(_ title: String, _ brand: String? = nil, bookmark: Bool = false) -> Int? {
+        LiveFuelStop.match(latitude: s.latitude, longitude: s.longitude, title: title, secondary: nil,
+                           isFuel: !bookmark, isBookmark: bookmark, brand: brand)?.id
+      }
+      XCTAssertEqual(match(s.label, "Rosneft"), s.id)
+      XCTAssertNil(match("Роснефть", "Другая сеть"))
+      XCTAssertNil(match("NotRosneft"))
+      XCTAssertNil(match("Роснефть 280"))
+      XCTAssertNil(match("Роснефть " + s.label + "А", bookmark: true))
+    }
+  }
+
+  func testAggregateExpiresBeforeLastReport() {
+    let now = Date()
+    var row = LiveFuelObservation(code: "ai95", status: "available", reports: 3, priceMedian: 64,
+                                  priceAt: now, lastReportAt: now)
+    row.validUntil = now.addingTimeInterval(10)
+    XCTAssertTrue(row.isCurrent(at: now))
+    XCTAssertFalse(row.isCurrent(at: now.addingTimeInterval(10)))
+  }
+
   func testRubles() {
     XCTAssertEqual(LiveFuelObservation.price("64,50"), 64.5)
     XCTAssertEqual(LiveFuelObservation.price("0.01"), 0.01)

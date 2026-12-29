@@ -22,11 +22,26 @@ struct LiveFuelStop {
                  latitude: 54.850270, longitude: 38.039720, verified: true, area: "gde-zapravitsya/stupino")
   ]
 
+  var mapURL: URL? {
+    var parts = URLComponents()
+    parts.scheme = "cm"
+    parts.host = "map"
+    parts.queryItems = [URLQueryItem(name: "ll", value: "\(latitude),\(longitude)"),
+                        URLQueryItem(name: "n", value: "Роснефть " + label)]
+    return parts.url
+  }
+
+  private static func rosneft(_ text: String) -> Bool {
+    text.lowercased().range(of: #"(?:^|[^\p{L}\d])(?:роснефть|rosneft)(?!\p{L})"#,
+                            options: .regularExpression) != nil
+  }
+
   static func match(latitude: Double, longitude: Double, title: String, secondary: String?,
-                    isFuel: Bool, isBookmark: Bool) -> LiveFuelStop? {
+                    isFuel: Bool, isBookmark: Bool, brand: String? = nil) -> LiveFuelStop? {
     guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
-    let text = (title + " " + (secondary ?? "")).lowercased()
-    guard text.contains("роснефть") || text.contains("rosneft") else { return nil }
+    if let brand, !brand.isEmpty, !rosneft(brand) { return nil }
+    let text = [title, secondary ?? "", brand ?? ""].joined(separator: " ").lowercased()
+    guard rosneft(text) else { return nil }
     // Use the same great-circle distance and Earth radius as the Android binding.
     let radians = Double.pi / 180
     return stops.first { stop in
@@ -36,14 +51,17 @@ struct LiveFuelStop {
       let distance = 12_742_000 * asin(sqrt(min(1, a)))
       guard distance <= 60 else { return false }
       let number = stop.label.filter { $0.isNumber }
-      let pattern = #"(?:№|#|аз[ск]\s*|mj)\s*([0-9]+)"#
+      let pattern = #"(?:№|#|аз[ск]|mj|роснефть|rosneft)\s*[-–]?\s*([0-9]+)"#
       guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
       let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
       for match in matches {
         guard let range = Range(match.range(at: 1), in: text), String(text[range]) == number else { return false }
       }
       if isBookmark || !isFuel {
-        return distance <= 20 && title.hasPrefix("Роснефть " + stop.label)
+        let prefix = "Роснефть " + stop.label
+        guard distance <= 20, title.hasPrefix(prefix) else { return false }
+        let next = title.dropFirst(prefix.count).first
+        return next == nil || next?.isWhitespace == true || next?.isPunctuation == true
       }
       return true
     }
@@ -57,6 +75,16 @@ struct LiveFuelObservation: Codable {
   let priceMedian: Double?
   let priceAt: Date?
   let lastReportAt: Date?
+
+  // The aggregate can change when ANY vote expires, even if the newest vote is fresh.
+  var validUntil: Date? = nil
+  var supportingReports: Int? = nil
+
+  func isCurrent(at now: Date = Date()) -> Bool {
+    if let validUntil, validUntil <= now { return false }
+    if status == "unknown" { return reports > 0 && validUntil != nil }
+    return reports > 0 && Self.minutes(lastReportAt, now: now) != nil
+  }
 
   static func minutes(_ timestamp: Date?, now: Date = Date()) -> Int? {
     guard let timestamp else { return nil }
@@ -81,7 +109,10 @@ struct LiveFuelResponse: Decodable {
   let fuels: [LiveFuelObservation]
 
   func matches(_ stop: LiveFuelStop) -> Bool {
-    id == stop.id && routeStopId == stop.routeID && source == "community" && currency == "RUB"
+    let codes = Set(fuels.map(\.code))
+    return id == stop.id && routeStopId == stop.routeID && source == "community" && currency == "RUB"
+      && !codes.isEmpty && codes.count == fuels.count && codes.isSubset(of: ["ai95", "ai92", "diesel"])
+      && fuels.allSatisfy { $0.reports >= 0 }
   }
 }
 
@@ -125,7 +156,8 @@ enum LiveFuelService {
     let path = report == nil ? "/stations/\(stop.id)" : "/reports"
     guard let url = URL(string: base + "/api/v1" + path) else { throw Failure.invalid }
     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 85)
-    if let report, let observed = report.lastReportAt {
+    if let report {
+      guard let observed = report.lastReportAt else { throw Failure.invalid }
       var row: [String: Any] = ["type": report.code, "availability": report.status]
       if let price = report.priceMedian { row["price"] = price }
       request.httpMethod = "POST"

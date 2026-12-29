@@ -67,6 +67,10 @@ static PlacePageRoadType convertRoadType(RoadWarningMarkType roadType) {
     auto latlon = rawData().GetLatLon();
     _locationCoordinate = CLLocationCoordinate2DMake(latlon.m_lat, latlon.m_lon);
 
+    auto const brand = rawData().GetMetadata(feature::Metadata::FMD_BRAND);
+    if (!brand.empty()) {
+      _fuelBrand = [[NSString alloc] initWithBytes:brand.data() length:brand.size() encoding:NSUTF8StringEncoding];
+    }
     m_rawTypes = rawData().GetRawTypes();
     for (auto const & type : m_rawTypes) {
       if (type == "amenity-fuel") {

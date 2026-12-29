@@ -913,7 +913,7 @@
 "livefuel_invalid_price" = "Enter 0.01–999.99 or leave blank.";
 "livefuel_price" = "%.2f ₽/L";
 "livefuel_no_price" = "Price unknown";
-"livefuel_community" = "Driver reports · %ld min ago";
+"livefuel_community" = "Matching reports %ld of %ld · %ld min ago";
 "livefuel_my_note" = "Only on this device · %ld min ago";
 "livefuel_price_age" = " · Price %ld min ago";
 "livefuel_consent" = "Share this observation for up to one hour? LiveFuel receives the station, fuel, price if entered, time, platform and a random daily code. No GPS.";
