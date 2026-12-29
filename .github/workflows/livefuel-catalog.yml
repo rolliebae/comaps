@@ -20,19 +20,29 @@ jobs:
       - name: Extract stations and settlement names from Geofabrik
         run: |
           set -euo pipefail
-          curl --location --fail --silent --show-error --retry 2 -o ru.osm.pbf https://download.geofabrik.de/russia-latest.osm.pbf
-          osmium fileinfo ru.osm.pbf
-          osmium tags-filter ru.osm.pbf nwr/amenity=fuel n/place=city,town,village -t -o fuel.osm.pbf
-          rm ru.osm.pbf
-          osmium cat fuel.osm.pbf -f osm | gzip -1 > fuel.osm.gz
-          echo "© OpenStreetMap contributors · https://www.openstreetmap.org/copyright · ODbL 1.0 · Geofabrik Russia" > SOURCE.txt
-          osmium fileinfo -g header.option.osmosis_replication_timestamp fuel.osm.pbf >> SOURCE.txt || true
-          ls -lh fuel.osm.gz
+          client="CoMaps-LiveFuel-import/1.0 (+https://github.com/rolliebae/comaps)"
+          if curl -fsSL --retry 2 --retry-all-errors --connect-timeout 20 -A "$client" -o ru.osm.pbf https://download.geofabrik.de/russia-latest.osm.pbf; then
+            osmium fileinfo ru.osm.pbf
+            osmium tags-filter ru.osm.pbf nwr/amenity=fuel n/place=city,town,village -t -o fuel.osm.pbf
+            rm ru.osm.pbf
+            osmium cat fuel.osm.pbf -f osm | gzip -1 > fuel.osm.gz
+            echo "Geofabrik Russia" > SOURCE.txt
+            osmium fileinfo -g header.option.osmosis_replication_timestamp fuel.osm.pbf >> SOURCE.txt || true
+          else
+            # One bounded, non-interactive request. No client requests to Overpass.
+            query='[out:json][timeout:180];area["ISO3166-1"="RU"][admin_level=2]->.ru;(nwr[amenity=fuel](area.ru);node[place~"^(city|town)$"](area.ru););out center;'
+            curl -fsSL --compressed --max-time 240 -A "$client" --data-urlencode "data=$query" https://overpass-api.de/api/interpreter -o fuel.json
+            python3 -c 'import json; d=json.load(open("fuel.json")); print(d.get("remark"), d.get("osm3s")); assert not d.get("remark") and len(d["elements"]) > 10000'
+            gzip -1 fuel.json
+            echo "Overpass RU" > SOURCE.txt
+          fi
+          echo "© OpenStreetMap contributors · https://www.openstreetmap.org/copyright · ODbL 1.0" >> SOURCE.txt
+          ls -lh fuel.*gz
       - uses: actions/upload-artifact@v4
         with:
           name: livefuel-osm-ru
           path: |
-            fuel.osm.gz
+            fuel.*gz
             SOURCE.txt
           compression-level: 0
           retention-days: 3
