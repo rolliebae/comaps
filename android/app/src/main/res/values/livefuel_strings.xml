@@ -9,7 +9,7 @@
   <string name="livefuel_report">Report fuel or price</string>
   <string name="livefuel_note">Make a private note</string>
   <string name="livefuel_add">Add fuel stop to route</string>
-  <string name="livefuel_sources">Maps and external sources</string>
+  <string name="livefuel_sources">Russian stations and map</string>
   <string name="livefuel_choose_fuel">Choose fuel</string>
   <string name="livefuel_no_reports">No fresh reports</string>
   <string name="livefuel_conflict">Conflicting reports</string>
@@ -54,5 +54,6 @@
     <item>@string/livefuel_link_official</item>
     <item>@string/livefuel_link_reserve</item>
     <item>@string/livefuel_link_stops</item>
+    <item>LiveFuel · Stations near this point</item>
   </string-array>
 </resources>
