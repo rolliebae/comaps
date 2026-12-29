@@ -216,6 +216,7 @@ function reset() {
   offset = 0;
   if (point) {
     point = null;
+    if (bundle) index = indexCatalog(bundle.directory.rows, bundle.route, null);
     history.replaceState(null, '', '#view=ru&fuel=' + grade);
     $('#order option').textContent = 'С отметками';
   }

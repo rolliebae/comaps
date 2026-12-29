@@ -22,12 +22,12 @@ jobs:
           pip install -q -r livefuel/requirements.txt playwright
           python -m unittest discover -s livefuel/tests
           node --test livefuel/tests/*.test.mjs
-      - name: Check phones, desktops and offline navigation
-        run: |
-          source .venv/bin/activate
-          python -m playwright install --with-deps chromium webkit
-          python -m livefuel.tests.browser_smoke
-          python -m livefuel.tests.directory_browser
+      - name: Install Chromium and WebKit
+        run: .venv/bin/python -m playwright install --with-deps chromium webkit
+      - name: Check M-4 reporting, price conflicts and offline GPX
+        run: .venv/bin/python -m livefuel.tests.browser_smoke
+      - name: Check directory, filters and offline favourites on mobile and desktop
+        run: .venv/bin/python -m livefuel.tests.directory_browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:

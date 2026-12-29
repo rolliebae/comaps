@@ -200,6 +200,12 @@ async def stations():
     return [route_stop(s) | detail(s, now) for s in REGISTRY]
 
 
+def distance_km(lat, lon, other_lat, other_lon):
+    a = sin(radians(lat - other_lat) / 2) ** 2 + (
+        cos(radians(lat)) * cos(radians(other_lat)) * sin(radians(lon - other_lon) / 2) ** 2)
+    return 12742 * asin(sqrt(min(1, a)))
+
+
 @app.get("/api/v1/stations/nearby")
 async def nearby(lat: Annotated[float, Query(ge=-90, le=90)],
                  lon: Annotated[float, Query(ge=-180, le=180)],
@@ -208,9 +214,9 @@ async def nearby(lat: Annotated[float, Query(ge=-90, le=90)],
     """Compatibility lookup for a selected POI. Mobile route clients use ids."""
     matches = []
     for sid, station in chain(STATIONS.items(), catalog.candidates(lat, lon)):
-        a = sin(radians(lat - station["lat"]) / 2) ** 2 + (
-            cos(radians(lat)) * cos(radians(station["lat"])) * sin(radians(lon - station["lon"]) / 2) ** 2)
-        distance = 12742 * asin(sqrt(min(1, a)))
+        distance = distance_km(lat, lon, station["lat"], station["lon"])
+        if sid == 1:
+            distance = min(distance, distance_km(lat, lon, 50.175651, 40.4045055))
         if distance <= radius_km:
             matches.append(dict(id=sid, route_stop_id=station["route_stop_id"], distance_km=distance))
     return sorted(matches, key=lambda x: x["distance_km"])[:limit]

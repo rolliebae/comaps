@@ -63,6 +63,13 @@ class DirectoryTest(unittest.TestCase):
             self.assertEqual(self.http.get("/api/v1/activity").json(), {})
             self.assertNotIn((sid, "ai92"), api.observations)
 
+    def test_separate_pumps(self):
+        for lat, lon, key in [(50.175651, 40.4045055, "rosneft-50"),
+                              (52.3761057, 38.8942488, "rosneft-281"),
+                              (52.3752456, 38.8938814, "osm-w363225692")]:
+            result = self.http.get("/api/v1/stations/nearby", params={"lat": lat, "lon": lon})
+            self.assertEqual(result.json()[0]["route_stop_id"], key)
+
     def test_indexed_stations(self):
         with gzip.open(catalog.FILE, "rt", encoding="utf-8") as src:
             rows = json.load(src)["rows"]
