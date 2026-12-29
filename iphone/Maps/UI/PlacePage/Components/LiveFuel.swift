@@ -44,12 +44,17 @@ struct LiveFuelStop {
     guard rosneft(text) else { return nil }
     // Use the same great-circle distance and Earth radius as the Android binding.
     let radians = Double.pi / 180
+    func meters(toLat y: Double, lon x: Double) -> Double {
+      let dLat = sin((latitude - y) * radians / 2)
+      let dLon = sin((longitude - x) * radians / 2)
+      let a = dLat * dLat + cos(latitude * radians) * cos(y * radians) * dLon * dLon
+      return 12_742_000 * asin(sqrt(min(1, a)))
+    }
     return stops.first { stop in
-      let dLat = sin((latitude - stop.latitude) * radians / 2)
-      let dLon = sin((longitude - stop.longitude) * radians / 2)
-      let a = dLat * dLat + cos(latitude * radians) * cos(stop.latitude * radians) * dLon * dLon
-      let distance = 12_742_000 * asin(sqrt(min(1, a)))
-      guard distance <= 60 else { return false }
+      let distance = meters(toLat: stop.latitude, lon: stop.longitude)
+      // The pump at OSM node 392895296 is separate from the GPX waypoint.
+      let pump = isFuel && !isBookmark && stop.id == 1 && meters(toLat: 50.175651, lon: 40.4045055) <= 30
+      guard distance <= 60 || pump else { return false }
       let number = stop.label.filter { $0.isNumber }
       let pattern = #"(?:№|#|аз[ск]|mj|роснефть|rosneft)\s*[-–]?\s*([0-9]+)"#
       guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
@@ -112,7 +117,10 @@ struct LiveFuelResponse: Decodable {
     let codes = Set(fuels.map(\.code))
     return id == stop.id && routeStopId == stop.routeID && source == "community" && currency == "RUB"
       && !codes.isEmpty && codes.count == fuels.count && codes.isSubset(of: ["ai95", "ai92", "diesel"])
-      && fuels.allSatisfy { $0.reports >= 0 }
+      && fuels.allSatisfy { row in
+        let supporting = row.supportingReports ?? row.reports
+        return row.reports >= 0 && supporting >= 0 && supporting <= row.reports
+      }
   }
 }
 
@@ -131,6 +139,13 @@ private final class BlockFuelRedirects: NSObject, URLSessionTaskDelegate {
 enum LiveFuelService {
   enum Failure: Error { case invalid, rateLimited }
   static let base = "https://comaps-livefuel-m4.onrender.com"
+  // Only a selected map object is passed, via a URL fragment that stays in the browser.
+  static func directoryURL(grade: String, latitude: Double, longitude: Double) -> URL? {
+    guard ["ai95", "ai92", "diesel"].contains(grade),
+          (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
+    return URL(string: base + "/#view=ru&fuel=\(grade)&near=\(latitude),\(longitude)")
+  }
+
   private static let session: URLSession = {
     let config = URLSessionConfiguration.ephemeral
     config.httpShouldSetCookies = false

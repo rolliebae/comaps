@@ -117,7 +117,16 @@ final class LiveFuelViewController: UIViewController {
           }
         }
       }
-      sources.menu = UIMenu(children: [UIMenu(title: "М-4", options: .displayInline, children: points),
+      let directory = UIAction(title: L("fuel_directory_near_point"), image: UIImage(systemName: "fuelpump")) { [weak self] _ in
+        guard let self else { return }
+        let c = self.point.locationCoordinate
+        guard let url = LiveFuelService.directoryURL(grade: self.code, latitude: c.latitude, longitude: c.longitude)
+        else { return }
+        UIApplication.shared.open(url) { [weak self] success in
+          if !success { self?.meta.text = L("livefuel_gdebenz_open_failed") }
+        }
+      }
+      sources.menu = UIMenu(children: [directory, UIMenu(title: "М-4", options: .displayInline, children: points),
                                       UIMenu(title: "", options: .displayInline, children: external)])
     }
     render()

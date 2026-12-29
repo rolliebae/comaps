@@ -894,7 +894,8 @@
 "livefuel_report" = "Отметить наличие и цену";
 "livefuel_note" = "Записать для себя";
 "livefuel_add" = "Добавить АЗС в маршрут";
-"livefuel_sources" = "Карта и источники";
+"livefuel_sources" = "АЗС России и карта";
+"fuel_directory_near_point" = "LiveFuel · АЗС рядом с этой точкой";
 "livefuel_choose_fuel" = "Выберите топливо";
 "livefuel_no_reports" = "Нет свежих отметок";
 "livefuel_conflict" = "Отметки расходятся";

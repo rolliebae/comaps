@@ -898,7 +898,8 @@
 "livefuel_report" = "Report fuel or price";
 "livefuel_note" = "Make a private note";
 "livefuel_add" = "Add fuel stop to route";
-"livefuel_sources" = "Maps and external sources";
+"livefuel_sources" = "Russian stations and map";
+"fuel_directory_near_point" = "LiveFuel · Stations near this point";
 "livefuel_choose_fuel" = "Choose fuel";
 "livefuel_no_reports" = "No fresh reports";
 "livefuel_conflict" = "Conflicting reports";

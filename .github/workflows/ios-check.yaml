@@ -140,6 +140,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Upload tested app for the iPhone Simulator
+        if: matrix.buildType == 'Debug'
+        uses: actions/upload-artifact@v6
+        with:
+          name: CoMaps-iOS-simulator
+          path: ${{ runner.temp }}/LiveFuel-Debug/CoMaps-simulator.zip
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload unsigned device build
         if: matrix.buildType == 'Release'
         uses: actions/upload-artifact@v6

@@ -27,6 +27,10 @@ print(max(choices)[-1])' "$sdk")
     xcrun simctl bootstatus "$device" -b
     xcodebuild test "${args[@]}" -sdk iphonesimulator -destination "platform=iOS Simulator,id=$device" \
       -resultBundlePath "$out/Test-${GITHUB_RUN_ATTEMPT:-$$}.xcresult"
+    app="$out/Build/Products/Debug-iphonesimulator/CoMaps (Debug).app"
+    test -d "$app"
+    ditto -c -k --keepParent "$app" "$out/CoMaps-simulator.zip"
+    unzip -tq "$out/CoMaps-simulator.zip"
     ;;
   Release)
     xcodebuild build "${args[@]}" -destination 'generic/platform=iOS'

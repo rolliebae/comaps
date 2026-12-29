@@ -20,6 +20,22 @@ final class LiveFuelTests: XCTestCase {
     }
   }
 
+  func testPumpAndDirectory() throws {
+    func match(_ title: String, fuel: Bool = true, bookmark: Bool = false) -> Int? {
+      LiveFuelStop.match(latitude: 50.175651, longitude: 40.4045055, title: title, secondary: nil,
+                         isFuel: fuel, isBookmark: bookmark)?.id
+    }
+    XCTAssertEqual(match("Роснефть"), 1)
+    XCTAssertNil(match("Роснефть АЗС №51"))
+    XCTAssertNil(match("Роснефть АЗС №50", bookmark: true))
+    XCTAssertNil(match("Роснефть АЗС №50", fuel: false))
+    let url = try XCTUnwrap(LiveFuelService.directoryURL(grade: "diesel", latitude: 55.8, longitude: 37.6))
+    XCTAssertNil(url.query)
+    XCTAssertEqual(url.fragment, "view=ru&fuel=diesel&near=55.8,37.6")
+    XCTAssertNil(LiveFuelService.directoryURL(grade: "bad", latitude: 55, longitude: 37))
+    XCTAssertNil(LiveFuelService.directoryURL(grade: "ai95", latitude: .nan, longitude: 37))
+  }
+
   func testDistancesAndOppositeSide() {
     let stop = LiveFuelStop.stops[1]
     func lookup(_ latitude: Double, _ title: String, bookmark: Bool = false) -> Int? {
