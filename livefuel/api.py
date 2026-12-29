@@ -1,8 +1,9 @@
-"""One-worker LiveFuel pilot. Only the public M-4 station registry is addressable."""
+"""One-worker LiveFuel service for the M-4 itinerary and the Russian OSM directory."""
 from collections import Counter, OrderedDict, deque
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
-from itertools import count
+from itertools import chain, count
+import gzip
 import json
 import re
 from math import asin, cos, radians, sin, sqrt
@@ -13,9 +14,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from livefuel import catalog
 
 HERE = Path(__file__).resolve().parent
 PLAN = HERE.parent / "docs" / "routes" / "zernograd-moscow-rosneft-ai95"
@@ -29,7 +32,7 @@ FUELS = {"ai95": "АИ-95", "ai92": "АИ-92", "diesel": "ДТ"}
 WINDOW = 3600
 MAX_REPORTS = 256
 Status = Literal["available", "queue", "low", "limited", "unavailable"]
-app = FastAPI(title="LiveFuel · M-4", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="LiveFuel", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/web", StaticFiles(directory=HERE / "web"), name="web")
 
 
@@ -76,16 +79,18 @@ def stamp(seconds):
 
 
 def prune(now):
-    for bucket in observations.values():
+    for slot, bucket in list(observations.items()):
         for key, (observed, _, _) in list(bucket.items()):
             if now - observed >= WINDOW:
                 del bucket[key]
+        if not bucket and slot[0] not in STATIONS:
+            del observations[slot]
     while writes and writes[0] <= now - 60:
         writes.popleft()
 
 
 def fuel_state(sid, code, now):
-    recent = [(t, f) for t, _, f in observations[sid, code].values() if 0 <= now - t < WINDOW]
+    recent = [(t, f) for t, _, f in observations.get((sid, code), {}).values() if 0 <= now - t < WINDOW]
     votes = Counter(f.availability for _, f in recent).most_common()
     status = "unknown"
     if votes and votes[0][1] > len(recent) / 2:
@@ -111,7 +116,8 @@ def fuel_state(sid, code, now):
 
 def detail(station, now):
     sid = station["livefuel_id"]
-    return dict(id=sid, name=station["rosneft"]["station_id_label"],
+    name = station["rosneft"]["station_id_label"] if sid in STATIONS else station["name"]
+    return dict(id=sid, name=name,
                 route_stop_id=station["route_stop_id"], currency="RUB", ttl_seconds=WINDOW,
                 source="community", fuels=[fuel_state(sid, code, now) for code in FUELS])
 
@@ -120,7 +126,7 @@ def detail(station, now):
 async def response_policy(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
-    public = path in ("/", "/sw.js", "/route.gpx", "/stops.json") or path.startswith("/web/")
+    public = path in ("/", "/sw.js", "/route.gpx", "/stops.json", "/ru.json") or path.startswith("/web/")
     response.headers["Cache-Control"] = "no-cache" if public else "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
@@ -152,6 +158,28 @@ async def offline_stops():
     return [route_stop(s) for s in REGISTRY]
 
 
+@app.get("/ru.json")
+async def directory(request: Request):
+    # The compact offline bundle contains only public OSM data, never driver observations.
+    if "gzip" in [token.strip() for token in request.headers.get("accept-encoding", "").split(",")]:
+        return FileResponse(catalog.FILE, media_type="application/json",
+                            headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+    return Response(gzip.decompress(catalog.FILE.read_bytes()), media_type="application/json",
+                    headers={"Vary": "Accept-Encoding"})
+
+
+@app.get("/api/v1/activity")
+async def activity():
+    """Only nonempty buckets. Clients filter locally without transmitting search terms."""
+    now = time.time()
+    prune(now)
+    active = {}
+    for (sid, code), bucket in observations.items():
+        if bucket:
+            active.setdefault(sid, []).append(fuel_state(sid, code, now))
+    return active
+
+
 @app.get("/route.gpx")
 async def route():
     return FileResponse(PLAN.with_suffix(".gpx"), media_type="application/gpx+xml",
@@ -161,7 +189,8 @@ async def route():
 @app.get("/healthz")
 async def health():
     prune(time.time())
-    return {"ok": True, "stations": len(STATIONS), "ttl_seconds": WINDOW, "schema": 2}
+    return {"ok": True, "stations": len(STATIONS), "ttl_seconds": WINDOW, "schema": 2,
+            "catalog_stations": len(catalog.POINTS) + len(STATIONS), "catalog_as_of": catalog.AS_OF}
 
 
 @app.get("/api/v1/stations")
@@ -178,7 +207,7 @@ async def nearby(lat: Annotated[float, Query(ge=-90, le=90)],
                  limit: Annotated[int, Query(ge=1, le=3)] = 1):
     """Compatibility lookup for a selected POI. Mobile route clients use ids."""
     matches = []
-    for sid, station in STATIONS.items():
+    for sid, station in chain(STATIONS.items(), catalog.candidates(lat, lon)):
         a = sin(radians(lat - station["lat"]) / 2) ** 2 + (
             cos(radians(lat)) * cos(radians(station["lat"])) * sin(radians(lon - station["lon"]) / 2) ** 2)
         distance = 12742 * asin(sqrt(min(1, a)))
@@ -189,11 +218,12 @@ async def nearby(lat: Annotated[float, Query(ge=-90, le=90)],
 
 @app.get("/api/v1/stations/{station_id}")
 async def station_detail(station_id: int):
-    if station_id not in STATIONS:
+    station = STATIONS.get(station_id) or catalog.POINTS.get(station_id)
+    if station is None:
         raise HTTPException(404)
     now = time.time()
     prune(now)
-    return detail(STATIONS[station_id], now)
+    return detail(station, now)
 
 
 @app.post("/api/v1/reports", status_code=201)
@@ -211,7 +241,7 @@ async def report(request: Request, x_device_id: Annotated[UUID, Header()]):
         data = Report.model_validate_json(body)
     except ValidationError:
         return JSONResponse({"detail": "Invalid report"}, status_code=422)
-    station = STATIONS.get(data.station_id)
+    station = STATIONS.get(data.station_id) or catalog.POINTS.get(data.station_id)
     if not station or station["route_stop_id"] != data.route_stop_id:
         raise HTTPException(404)
     now = time.time()
@@ -220,10 +250,12 @@ async def report(request: Request, x_device_id: Annotated[UUID, Header()]):
     if not -30 <= now - observed <= 300 or data.general_status != fuel.availability:
         raise HTTPException(422, "Check time and status")
     prune(now)
-    bucket = observations[data.station_id, fuel.type]
+    if len(writes) >= writes.maxlen:
+        raise HTTPException(429, "Please wait before reporting again", headers={"Retry-After": "60"})
+    bucket = observations.setdefault((data.station_id, fuel.type), OrderedDict())
     old = bucket.get(x_device_id)
     observed = min(observed, now)
-    if len(writes) >= writes.maxlen or (old and (now - old[1] < 30 or observed <= old[0])):
+    if old and (now - old[1] < 30 or observed <= old[0]):
         raise HTTPException(429, "Please wait before reporting again", headers={"Retry-After": "60"})
     if not old and len(bucket) >= MAX_REPORTS:
         raise HTTPException(429, "Station report capacity reached")

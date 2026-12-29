@@ -1,0 +1,36 @@
+name: LiveFuel browser checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [livefuel/directory-ru]
+  pull_request:
+    paths: ['livefuel/**', '.github/workflows/livefuel-web.yml']
+permissions:
+  contents: read
+jobs:
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test directory, reports and routing
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install -q -r livefuel/requirements.txt playwright
+          python -m unittest discover -s livefuel/tests
+          node --test livefuel/tests/*.test.mjs
+      - name: Check phones, desktops and offline navigation
+        run: |
+          source .venv/bin/activate
+          python -m playwright install --with-deps chromium webkit
+          python -m livefuel.tests.browser_smoke
+          python -m livefuel.tests.directory_browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: LiveFuel-layout
+          path: preview/*.png
+          retention-days: 3

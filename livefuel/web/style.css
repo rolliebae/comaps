@@ -129,3 +129,61 @@ dialog label { display:block; margin-top:12px }
 
 .arrow { width:13px; height:13px; vertical-align:-1px; margin-left:5px; stroke:currentColor; stroke-width:1.9; fill:none }
 input::placeholder { color:var(--muted); opacity:.92 }
+
+/* Search scope, catalogue and paging */
+#scope,#scope button,#towns,#extras,#pages { display:flex; align-items:center }
+#scope { margin:22px 0 0; width:fit-content; padding:4px; background:#08291f; border-radius:14px; gap:4px }
+#scope button { border-radius:10px; padding:0 18px; color:#d5e7db; gap:8px; justify-content:center; font-size:15px }
+#scope [aria-pressed=true] { background:var(--accent); color:#113c32 }
+#scope svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.9; fill:none }
+#towns { gap:8px; flex-wrap:wrap }
+#towns button { color:#fff; font-size:14px; border:1px solid #679284; border-radius:22px; padding:0 15px; min-height:40px }
+#towns button:hover { color:var(--accent); border-color:currentColor }
+#extras { justify-content:space-between; gap:14px; flex-wrap:wrap }
+#extras .link { padding:0 12px; border-radius:10px }
+#saved[aria-pressed=true],.favorite[aria-pressed=true] { background:var(--surface) }
+#attribution { margin:-6px 0 18px; font-size:13px }
+#attribution a { text-decoration:underline; text-underline-offset:2px }
+#pages { gap:8px; justify-content:center; margin-top:22px; font-size:14px; font-variant-numeric:tabular-nums }
+#pages button { border-radius:10px; padding:0 15px }
+#pages span { padding:0 8px; text-align:center }
+#stations { outline:none; scroll-margin-top:12px }
+.heading { margin:12px 0 0; gap:4px }
+.heading h2 { margin:0; overflow-wrap:anywhere }
+.favorite { font-size:26px; min-width:44px; border-radius:50%; line-height:1 }
+#stations article { min-width:0; overflow-wrap:anywhere; box-shadow:0 3px 14px rgb(3 47 28 / .035) }
+#stations article .km { white-space:normal }
+.range { font-size:13px; font-weight:550; margin-top:8px; color:var(--action) }
+.catalog .filters { grid-template-columns:2fr 1fr auto }
+.catalog .address { min-height:2.9em }
+.catalog #stations { align-items:stretch }
+.catalog .reading { margin-top:auto }
+.catalog .range { margin-bottom:13px }
+.catalog #offline { display:none }
+.catalog .favorite { align-self:flex-start }
+.catalog .summary { border-top:1px solid var(--line); padding-top:14px; margin-bottom:4px }
+.catalog .price.empty { font-size:17px }
+@media(max-width:760px) {
+  .catalog .filters { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:8px 12px }
+  .catalog .search { grid-column:1/-1 }
+  .catalog .toggle { grid-column:auto }
+  .catalog .filters .toggle { min-height:46px; font-size:14px }
+  .catalog .summary { margin-top:7px; padding-top:8px }
+  #extras { gap:0 4px }
+  #extras .toggle,#saved { font-size:13px }
+  #extras .link { padding:0 3px }
+  #towns { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:3px; margin:-3px }
+  #towns button { flex-shrink:0; font-size:13px; min-height:38px; padding:0 13px }
+  #scope { width:100%; margin-top:16px }
+  #scope button { padding:0 3px; flex:1; font-size:14px; gap:6px }
+  #pages button { padding-inline:10px }
+  .catalog .address { min-height:0 }
+  .catalog .reading { margin-top:0 }
+  .kicker { margin-top:18px }
+}
+@media(max-width:370px) {
+  #scope button { font-size:13px }
+  #scope svg { width:15px }
+  #pages span { padding:0 1px }
+  #extras .toggle,#saved { font-size:12px }
+}

@@ -1,7 +1,7 @@
 'use strict';
 // Bump this name with every change to the offline page, its assets or the public route.
-const CACHE = 'livefuel-route-v2';
-const PUBLIC_FILES = ['/', '/stops.json', '/route.gpx', '/web/style.css', '/web/stations.js', '/web/route.mjs',
+const CACHE = 'livefuel-route-v3';
+const PUBLIC_FILES = ['/', '/ru.json', '/web/directory.mjs', '/stops.json', '/route.gpx', '/web/style.css', '/web/stations.js', '/web/route.mjs',
                       '/web/app.webmanifest', '/web/icon-180.png', '/web/icon-192.png', '/web/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
