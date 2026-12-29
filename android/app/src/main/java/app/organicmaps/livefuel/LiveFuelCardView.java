@@ -220,9 +220,14 @@ public class LiveFuelCardView extends LinearLayout
   private void chooseSource()
   {
     var stop = mStop;
+    if (mPoint == null)
+      return;
+    // Use the selected station, never the device location. Fragments stay in the browser.
+    String directory = LiveFuelClient.BASE + "/#view=ru&fuel=" + CODES[mGradeIndex]
+        + "&near=" + mPoint.getLat() + "," + mPoint.getLon();
     String[] links = {stop == null ? GdeBenzRouteIntegration.ROSNEFT_URL : stop.gdeBenzPrimaryUrl,
         GdeBenzRouteIntegration.AI95_URL, FuelStationSourceBinding.ROSNEFT_STATIONS_URL,
-        GdeBenzRouteIntegration.RESERVE_ROSNEFT_URL, LiveFuelClient.BASE + "/#fuel=" + CODES[mGradeIndex]};
+        GdeBenzRouteIntegration.RESERVE_ROSNEFT_URL, LiveFuelClient.BASE + "/#fuel=" + CODES[mGradeIndex], directory};
     var stops = FuelStationSourceBinding.stops();
     String[] sources = getResources().getStringArray(R.array.livefuel_links);
     String[] items = new String[stops.length + sources.length];

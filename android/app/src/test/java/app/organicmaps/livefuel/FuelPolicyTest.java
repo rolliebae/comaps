@@ -11,6 +11,17 @@ import org.junit.Test;
 public class FuelPolicyTest
 {
   @Test
+  public void actualPumpAndWaypointAreSeparateAnchors()
+  {
+    var stop = FuelStationSourceBinding.stops()[0];
+    double y = 50.175651, x = 40.4045055;
+    assertEquals(0, FuelStationSourceBinding.matchDistance(stop, y, x, true, false), 0.1);
+    assertTrue(FuelStationSourceBinding.matchDistance(stop, y, x, true, true) > 200);
+    assertTrue(FuelStationSourceBinding.matchDistance(stop, y, x, false, false) > 200);
+    assertTrue(FuelStationSourceBinding.matchDistance(stop, y + 0.0004, x, true, false) > 60);
+  }
+
+  @Test
   public void validRublesOnly()
   {
     assertEquals(65.10, FuelPolicy.price(" 65,10 "), 0.0001);
