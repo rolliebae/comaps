@@ -67,9 +67,12 @@ static PlacePageRoadType convertRoadType(RoadWarningMarkType roadType) {
     auto latlon = rawData().GetLatLon();
     _locationCoordinate = CLLocationCoordinate2DMake(latlon.m_lat, latlon.m_lon);
 
-    NSMutableArray *tagsArray = [NSMutableArray array];
-    for (auto const & s : rawData().GetRawTypes()) {
-      [tagsArray addObject:@(s.c_str())];
+    m_rawTypes = rawData().GetRawTypes();
+    for (auto const & type : m_rawTypes) {
+      if (type == "amenity-fuel") {
+        _fuelStation = YES;
+        break;
+      }
     }
 
     if (rawData().IsTrack()) {
@@ -94,7 +97,6 @@ static PlacePageRoadType convertRoadType(RoadWarningMarkType roadType) {
 
     m_featureID = rawData().GetID();
     m_mercator = rawData().GetMercator();
-    m_rawTypes = rawData().GetRawTypes();
   }
   return self;
 }
