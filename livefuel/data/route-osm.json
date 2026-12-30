@@ -1,0 +1,33 @@
+{
+  "as_of": "2026-12-29T18:21:44Z",
+  "license": "ODbL 1.0",
+  "source": "© OpenStreetMap contributors",
+  "stops": {
+    "rosneft-281": {
+      "grades": [
+        "ai95",
+        "ai92",
+        "diesel"
+      ],
+      "lat": 52.3761057,
+      "lon": 38.8942488,
+      "osm": "w363112016"
+    },
+    "rosneft-50": {
+      "grades": [
+        "ai95",
+        "ai92",
+        "diesel"
+      ],
+      "lat": 50.175651,
+      "lon": 40.4045055,
+      "osm": "n392895296"
+    },
+    "rosneft-mj247": {
+      "grades": [],
+      "lat": 54.850535,
+      "lon": 38.0397359,
+      "osm": "n7804230785"
+    }
+  }
+}

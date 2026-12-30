@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="/web/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="LiveFuel">
-  <title>LiveFuel · АЗС на М-4</title>
+  <title>LiveFuel · АЗС России и маршрут М-4</title>
   <link rel="stylesheet" href="/web/style.css">
   <script type="module" src="/web/stations.js"></script>
 </head>
@@ -20,9 +20,22 @@
         <strong class="logo"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M5 4h7L8 28H0zm15 0h7l5 24H24zM15 4h2v7h-2zm-1 13h4v11h-4z"/></svg>LiveFuel</strong>
         <a class="download" href="/route.gpx" download><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Скачать GPX</a>
       </div>
+      <div id="scope" role="group" aria-label="Где искать заправки">
+        <button id="trip" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"/></svg>Маршрут М-4</button>
+        <button id="country" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 8-2 6-6 2 2-6z"/></svg>АЗС России</button>
+      </div>
+      <div id="itinerary">
       <div class="kicker"><b>М-4</b> Дон · На север</div>
       <h1>Зерноград <span>→</span> Москва</h1>
       <nav id="route" aria-label="Перейти к остановке"></nav>
+      </div>
+      <div id="explore" hidden>
+        <div class="kicker" id="edition">Каталог OpenStreetMap</div>
+        <h1>Заправки России</h1>
+        <div id="towns" aria-label="Быстрый выбор города">
+          <button>Москва</button><button>Санкт-Петербург</button><button>Казань</button><button>Новосибирск</button><button>Владивосток</button>
+        </div>
+      </div>
     </div>
   </header>
   <main class="wrap">
@@ -34,19 +47,30 @@
       </div>
       <button id="refresh" class="link"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4 9a8.5 8.5 0 0 1 16 1m0 5a8.5 8.5 0 0 1-16-1"/></svg>Обновить</button>
     </div>
-    <section class="filters" aria-label="Поиск на маршруте">
-      <label class="search">Поиск АЗС<input id="query" type="search" placeholder="Номер, город или адрес" maxlength="80"></label>
-      <label>Я на М-4, км<input id="marker" type="text" inputmode="numeric" placeholder="Напр. 600" maxlength="4" aria-describedby="hint"></label>
+    <section class="filters" aria-label="Поиск и фильтры">
+      <label class="search"><span>Поиск АЗС</span><input id="query" type="search" placeholder="Номер, город или адрес" maxlength="80"></label>
+      <label id="marker-field">Я на М-4, км<input id="marker" type="text" inputmode="numeric" placeholder="Напр. 600" maxlength="4" aria-describedby="hint"></label>
       <label>Порядок<select id="order"><option value="route">По пути</option><option value="price">Сначала дешевле</option></select></label>
       <label class="toggle"><input id="available" type="checkbox">Только «Есть»</label>
     </section>
+    <div id="extras" hidden>
+      <label class="toggle"><input id="listed" type="checkbox">По ассортименту OSM</label>
+      <button id="saved" class="link" aria-pressed="false">☆ Избранное</button>
+    </div>
     <p id="hint" hidden></p>
     <div class="row summary"><p id="result" aria-live="polite"></p><button id="reset" class="link" hidden>Сбросить</button></div>
     <p id="info" role="status">Загружаем отметки водителей…</p>
-    <section id="stations" aria-label="Заправки на маршруте"></section>
+    <p id="attribution" hidden><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="/ru.json" download="livefuel-ru.json">ODbL 1.0</a></p>
+    <section id="stations" aria-label="Заправки" tabindex="-1"></section>
+    <div id="pages" hidden>
+      <button id="back" class="secondary">← Назад</button>
+      <span></span>
+      <button id="next" class="secondary">Далее →</button>
+    </div>
     <div id="empty" hidden><h2>Подходящих остановок нет</h2><p></p><button class="secondary">Показать все АЗС</button></div>
     <footer>
-      <p>Показаны три запланированные АЗС Роснефти. Проверяйте сторону трассы и подъезд по карте. Для поиска других заправок в CoMaps заранее загрузите карты регионов.</p>
+      <p id="area-note" hidden>Точки и обычный ассортимент взяты из OpenStreetMap. Наличие и цены сообщают водители. Ориентир указывает ближайший город или посёлок из выгрузки. Уточните адрес, сторону дороги и подъезд в CoMaps. Часть АЗС может отсутствовать или быть отмечена дважды.</p>
+      <p id="trip-note">Показаны три запланированные АЗС Роснефти. Проверяйте сторону трассы и подъезд по карте. Для поиска других заправок в CoMaps заранее загрузите карты регионов.</p>
       <details><summary>Как считаются цены и наличие</summary>
         <p>Здесь собраны добровольные отметки водителей за последний час. Каждая марка топлива учитывается отдельно. Статус показываем, если за него больше половины отметок. Если мнения разделились поровну или большинства нет, цену скрываем.</p>
         <p>Цена за литр — медиана цен при совпадающем статусе. Время цены указано отдельно. Перед заездом проверьте наличие. На тестовом сервере отметки могут исчезнуть при перезапуске.</p>
@@ -58,9 +82,10 @@
   <template id="station">
     <article tabindex="-1">
       <div class="row"><span class="km"></span><span class="tag"></span></div>
-      <h2></h2>
+      <div class="row heading"><h2></h2><button class="favorite" aria-pressed="false" hidden>☆</button></div>
       <p class="distance" hidden></p>
       <p class="address"></p>
+      <p class="range" hidden></p>
       <div class="reading">
         <p class="price"></p>
         <p class="updated"></p>
@@ -75,7 +100,7 @@
     </article>
   </template>
   <dialog aria-labelledby="caption">
-    <form>
+    <form autocomplete="off">
       <h2 id="caption"></h2>
       <p id="place"></p>
       <label>Что сейчас на АЗС?<select id="status" required><option value="">Выберите статус</option>
