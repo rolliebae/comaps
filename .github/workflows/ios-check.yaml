@@ -77,8 +77,10 @@ jobs:
 
   ios-check:
     name: Build iOS
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 160
+    # Prefer the faster native toolchain. Retrying a device build can use the Intel pool
+    # if GitHub could not allocate an Apple Silicon runner on the first attempt.
+    runs-on: ${{ matrix.buildType == 'Release' && github.run_attempt != '1' && 'macos-26-intel' || 'macos-26' }}
+    timeout-minutes: 200
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       LANG: en_US.UTF-8  # Fastlane complains that the terminal is using ASCII.
@@ -90,11 +92,8 @@ jobs:
       matrix:
         include:
           - buildType: Debug
-            runner: macos-26
             xcode: '26.6'
-          # Use a second pool of runners. Xcode still targets arm64 iPhones.
           - buildType: Release
-            runner: macos-26-intel
             xcode: '26.6'
     # Keep a running simulator test on a PR. The group retains only the newest pending run.
     # Superseded device packages can be cancelled immediately.
@@ -104,11 +103,11 @@ jobs:
 
     steps:
       - name: Install dependencies
-        timeout-minutes: 25
+        timeout-minutes: 55
         run: |
           xcodebuild -version
           if [[ $(uname -m) == x86_64 ]]; then
-            export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1
+            export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
             # Homebrew builds Qt and its tools from source on Intel. The asset
             # generator only needs the host Qt base and SVG binaries.
             python3 -m venv "$RUNNER_TEMP/qt-bootstrap"
