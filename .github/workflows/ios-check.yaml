@@ -83,9 +83,9 @@ jobs:
     # Reserve Macs for non-draft changes that passed the short cross-platform checks.
     needs: livefuel-core
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    # Prefer the faster native toolchain. Retrying a device build can use the Intel pool
-    # if GitHub could not allocate an Apple Silicon runner on the first attempt.
-    runs-on: ${{ matrix.buildType == 'Release' && github.run_attempt != '1' && 'macos-26-intel' || 'macos-26' }}
+    # Keep both initial builds and reruns on Apple Silicon. The Intel host Qt 6.8.3
+    # package links the removed AGL framework when configuring skin_generator_tool.
+    runs-on: macos-26
     timeout-minutes: 200
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
