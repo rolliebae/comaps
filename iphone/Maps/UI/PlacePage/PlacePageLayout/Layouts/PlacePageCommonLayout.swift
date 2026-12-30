@@ -83,6 +83,10 @@ class PlacePageCommonLayout: NSObject, IPlacePageLayout {
   private func configureViewControllers() -> [UIViewController] {
     var viewControllers = [UIViewController]()
 
+    if let liveFuel = LiveFuelViewController(data: placePageData) {
+      viewControllers.append(liveFuel)
+    }
+
     viewControllers.append(editBookmarkViewController)
     if let bookmarkData = placePageData.bookmarkData {
       editBookmarkViewController.data = .bookmark(bookmarkData)

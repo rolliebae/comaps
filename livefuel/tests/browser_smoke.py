@@ -1,4 +1,5 @@
-"""End-to-end check in a private loopback instance. Requires Playwright and Chromium."""
+"""End-to-end checks using a private loopback server and Playwright."""
+import argparse
 from contextlib import contextmanager
 import os
 import socket
@@ -110,11 +111,44 @@ def check(browser, base):
     context.close()
 
 
+def check_webkit(pw):
+    # Stop the actual server to exercise WebKit's service worker during navigation.
+    # Playwright's simulated offline state can block navigation before the worker runs.
+    with pw.webkit.launch(executable_path=pw.webkit.executable_path, headless=True) as browser:
+        context = browser.new_context(**pw.devices["iPhone 14"])
+        with local_server() as base:
+            page = context.new_page()
+            page.goto(base + "/#fuel=diesel")
+            expect(page.locator("[data-code=diesel]")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#offline")).to_contain_text("доступны без сети")
+            expect(page.locator("article")).to_have_count(3)
+            page.wait_for_function("!!navigator.serviceWorker.controller")
+
+        page.reload()
+        expect(page.locator("#info")).to_contain_text("Без связи")
+        page.locator("#marker").fill("600")
+        expect(page.locator("article")).to_have_count(2)
+        expect(page.locator(".distance").first).to_contain_text("176 км")
+        expect(page.locator(".tag").first).to_contain_text("Нет отметок")
+        expect(page.locator(".price").first).to_contain_text("Цена неизвестна")
+        expect(page.locator("article .secondary").first).to_be_hidden()
+        assert page.evaluate("async () => (await (await fetch('/route.gpx')).text()).includes('<gpx')")
+        other = context.new_page()
+        other.goto(base + "/")
+        expect(other.locator("article")).to_have_count(3)
+        expect(other.locator("#info")).to_contain_text("Без связи")
+        context.close()
+
+
 if __name__ == "__main__":
-    with local_server() as base, sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv("LIVEFUEL_CHROMIUM"), headless=True)
-        try:
-            check(browser, base)
-            print("LiveFuel browser checks passed")
-        finally:
-            browser.close()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--webkit", action="store_true", help="Also test WebKit after stopping the server")
+    args = parser.parse_args()
+    with sync_playwright() as pw:
+        with local_server() as base:
+            with pw.chromium.launch(executable_path=os.getenv("LIVEFUEL_CHROMIUM"), headless=True) as browser:
+                check(browser, base)
+                print("LiveFuel Chromium checks passed")
+        if args.webkit:
+            check_webkit(pw)
+            print("LiveFuel WebKit offline checks passed")
