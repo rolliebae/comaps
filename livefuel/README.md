@@ -65,14 +65,16 @@ cd android
 ./gradlew -Parm64 assembleFdroidDebug
 ```
 
-Для iOS в этой версии нужен Mac с Xcode 26.6 и установленным симулятором iPhone. Из корня выполните
+Для проверки iOS нужен Mac с Xcode 26.6 и симулятором iPhone. Если утилита `uconv` не находится, установите `icu4c` через Homebrew и добавьте `$(brew --prefix icu4c)/bin` в PATH перед `./configure.sh`. Убедитесь, что `uconv -V` выполняется. После настройки из корня проекта выполните
 
 ```sh
 bash livefuel/scripts/ios.sh Debug
 bash livefuel/scripts/ios.sh Release
 ```
 
-Первая команда запускает тесты в доступном симуляторе и сохраняет `CoMaps-simulator.zip`. Вторая создаёт архив приложения `CoMaps-unsigned-device.zip` без подписи Apple. Такой архив нельзя установить напрямую на iPhone.
+Первая команда запускает тесты в доступном симуляторе и сохраняет `CoMaps-simulator.zip`. Вторая создаёт архив приложения `CoMaps-unsigned-device.zip` без подписи Apple. Такой архив нельзя установить напрямую на iPhone. Скрипт сохраняет файлы в папках `LiveFuel-Debug` и `LiveFuel-Release` внутри `RUNNER_TEMP` или локального `TMPDIR`. Чтобы выбрать свой каталог, перед запуском выполните `export RUNNER_TEMP="$(mktemp -d)"`.
+
+В GitHub Actions для черновика iOS сначала выполняются тесты Swift и API на Linux. После перевода запроса на слияние в режим проверки запускаются сборки Xcode, если предыдущие тесты прошли. При ручном запуске выберите «iOS Check» и нужную ветку. Изменения только в веб-интерфейсе и файлах каталога не требуют пересборки мобильных приложений.
 
 Для проверки на своём устройстве [настройте подпись в Xcode](../docs/INSTALL.md#configuring-xcode). Откройте `xcode/CoMaps.xcworkspace`, задайте свою команду и уникальные идентификаторы для приложения, тестов и виджета. Проверьте права своего профиля. Если нет разрешения на CarPlay, в локальной отладочной копии уберите ключ `com.apple.developer.carplay-maps` из `iphone/Maps/CoMaps-Debug.entitlements`. Выберите устройство и выполните Product → Run. Ключи и профиль в репозиторий не добавляйте.
 

@@ -1,0 +1,34 @@
+name: Prepare LiveFuel directory
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch one bounded public export and review station identities
+        run: |
+          set -euo pipefail
+          python3 livefuel/scripts/catalog.py --query > "$RUNNER_TEMP/livefuel.ql"
+          curl -fsSL --compressed --max-time 240 -A 'CoMaps-LiveFuel-import/1.0 (+https://github.com/rolliebae/comaps)' \
+            --data-urlencode "data@$RUNNER_TEMP/livefuel.ql" https://overpass-api.de/api/interpreter \
+            -o "$RUNNER_TEMP/fuel.json"
+          gzip "$RUNNER_TEMP/fuel.json"
+          python3 livefuel/scripts/catalog.py "$RUNNER_TEMP/fuel.json.gz"
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -q -r livefuel/requirements.txt
+          .venv/bin/python -m unittest discover -s livefuel/tests
+          node --test livefuel/tests/*.test.mjs
+      - uses: actions/upload-artifact@v6
+        with:
+          name: livefuel-ru-for-review
+          path: livefuel/data/
+          retention-days: 7
+          if-no-files-found: error

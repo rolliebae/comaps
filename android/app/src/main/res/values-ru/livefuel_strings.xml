@@ -9,7 +9,7 @@
   <string name="livefuel_report">Отметить наличие и цену</string>
   <string name="livefuel_note">Записать для себя</string>
   <string name="livefuel_add">Добавить АЗС в маршрут</string>
-  <string name="livefuel_sources">Карта и источники</string>
+  <string name="livefuel_sources">АЗС России и карта</string>
   <string name="livefuel_choose_fuel">Выберите топливо</string>
   <string name="livefuel_no_reports">Нет свежих отметок</string>
   <string name="livefuel_conflict">Отметки расходятся</string>
@@ -43,4 +43,12 @@
   <string name="livefuel_ai95">АИ-95</string>
   <string name="livefuel_ai92">АИ-92</string>
   <string name="livefuel_diesel">ДТ</string>
+  <string-array name="livefuel_links">
+    <item>@string/livefuel_link_check</item>
+    <item>@string/livefuel_link_grade</item>
+    <item>@string/livefuel_link_official</item>
+    <item>@string/livefuel_link_reserve</item>
+    <item>@string/livefuel_link_stops</item>
+    <item>LiveFuel · АЗС рядом с этой точкой</item>
+  </string-array>
 </resources>

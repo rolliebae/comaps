@@ -71,13 +71,28 @@ public final class FuelStationSourceBinding
       return null;
     for (Binding binding : ROUTE_STATIONS)
     {
-      double meters = distanceKm(mapObject.getLat(), mapObject.getLon(), binding.lat, binding.lon) * 1000;
+      double meters = matchDistance(binding, mapObject.getLat(), mapObject.getLon(),
+                                    mapObject.isFuelStation(), mapObject.isBookmark());
       if (FuelPolicy.matches(meters, mapObject.isFuelStation(), mapObject.isBookmark(),
                              mapObject.getTitle(), brand + " " + mapObject.getSecondaryTitle(),
                              binding.rosneftStationId))
         return binding;
     }
     return null;
+  }
+
+  static double matchDistance(Binding stop, double lat, double lon, boolean fuel, boolean bookmark)
+  {
+    double meters = distanceKm(lat, lon, stop.lat, stop.lon) * 1000;
+    // The mapped pump and the GPX waypoint for station 50 are about 210 m apart.
+    // Only the fuel POI may use the second anchor, never a generic pin or a bookmark.
+    if (fuel && !bookmark && stop.id == 1)
+    {
+      double pump = distanceKm(lat, lon, 50.175651, 40.4045055) * 1000;
+      if (pump <= 30)
+        return Math.min(meters, pump);
+    }
+    return meters;
   }
 
   private static double distanceKm(double lat1, double lon1, double lat2, double lon2)

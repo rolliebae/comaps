@@ -2,40 +2,43 @@ name: iOS Check
 on:
   workflow_dispatch: # Manual trigger
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'iphone/**'
-      - 'livefuel/**'
-      - '!livefuel/**/*.md'
+      - 'xcode/**'
+      - 'livefuel/scripts/ios.sh'
       - 'docs/routes/*.json'
       - 'docs/routes/*.gpx'
       - '.github/workflows/ios-check.yaml'
   push:
     branches:
       - main
-    paths-ignore:
-      - .gitignore
-      - .github/**
-      - '!.github/workflows/ios-check.yaml'  # Run check on self change
-      - '**/*_tests/**'
-      - CONTRIBUTORS
-      - LICENSE
-      - NOTICE
-      - README.md
-      - 'livefuel/**/*.md'
-      - android/**
-      - data/*-strings/**
-      - docs/**
-      - generator/**
-      - iphone/metadata/**
-      - packaging/**
-      - libs/platform/*_android*
-      - libs/platform/*_linux*
-      - libs/platform/*_mac*
-      - libs/platform/*qt*
-      - libs/platform/*_win*
-      - libs/pyhelpers/**
-      - qt*/**
-      - tools/**
+    paths:
+      - '**'
+      - '!.gitignore'
+      - '!.github/**'
+      - '.github/workflows/ios-check.yaml'
+      - '!**/*_tests/**'
+      - '!CONTRIBUTORS'
+      - '!LICENSE'
+      - '!NOTICE'
+      - '!README.md'
+      - '!livefuel/**'
+      - 'livefuel/scripts/ios.sh'
+      - '!android/**'
+      - '!data/*-strings/**'
+      - '!docs/**'
+      - '!generator/**'
+      - '!iphone/metadata/**'
+      - '!packaging/**'
+      - '!libs/platform/*_android*'
+      - '!libs/platform/*_linux*'
+      - '!libs/platform/*_mac*'
+      - '!libs/platform/*qt*'
+      - '!libs/platform/*_win*'
+      - '!libs/pyhelpers/**'
+      - '!qt*/**'
+      - '!tools/**'
 
 permissions:
   contents: read
@@ -77,6 +80,9 @@ jobs:
 
   ios-check:
     name: Build iOS
+    # Reserve Macs for non-draft changes that passed the short cross-platform checks.
+    needs: livefuel-core
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # Prefer the faster native toolchain. Retrying a device build can use the Intel pool
     # if GitHub could not allocate an Apple Silicon runner on the first attempt.
     runs-on: ${{ matrix.buildType == 'Release' && github.run_attempt != '1' && 'macos-26-intel' || 'macos-26' }}
@@ -95,11 +101,10 @@ jobs:
             xcode: '26.6'
           - buildType: Release
             xcode: '26.6'
-    # Keep a running simulator test on a PR. The group retains only the newest pending run.
-    # Superseded device packages can be cancelled immediately.
+    # Superseded commits on the same PR do not need another full Xcode build.
     concurrency:
       group: ${{ github.workflow }}-${{ matrix.buildType }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ matrix.buildType == 'Release' || github.event_name != 'pull_request' }}
+      cancel-in-progress: true
 
     steps:
       - name: Install dependencies
